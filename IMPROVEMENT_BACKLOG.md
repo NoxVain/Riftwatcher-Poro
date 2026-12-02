@@ -62,6 +62,11 @@ Checked 2026-10-27 against the 12,426 cached matches. These fields are in the ca
 
 ## Recently Completed (Removed From Backlog)
 
+### 2026-12-02
+
+- Patch announcements replace champion/item/other-section lists with the main Patch Highlights image. Text-only hotfix/update notices track visible-text edits to the latest article, with silent initial baselines and persisted digests. Reuses new-article reads; one latest-article website read per existing check, no extra League API calls.
+
+
 ### 2026-10-25 to 2026-11-16
 
 - Match recaps:

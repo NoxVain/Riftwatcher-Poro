@@ -1,41 +1,27 @@
 """Pure helpers for League patch-notes announcements.
 
 Riot has no official patch-notes API. The leagueoflegends.com patch-notes tag page embeds its
-article list as Next.js page data (`__NEXT_DATA__`), and each article's HTML has one `<h2>` per
-section with `<h3 class="change-title">` entries (champion/item names). Everything here is
-network-free so it can be unit tested against small HTML samples.
+article list as Next.js page data (`__NEXT_DATA__`). Article parsing extracts the main
+highlights image and fingerprints visible patch text to detect updates. Helpers are
+network-free and tested against small HTML samples.
 """
 
+import hashlib
 import json
 import re
+from dataclasses import dataclass
 from datetime import datetime
 from html import unescape
 from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit
 
 from src.constants import DISCORD_MESSAGE_LIMIT
 
 LEAGUE_SITE_BASE_URL = "https://www.leagueoflegends.com"
 DESCRIPTION_MAX_CHARS = 300
-MAX_NAMES_PER_SECTION = 40
 SEEN_STATE_MAX_ENTRIES = 50
 
-# Sections that appear in (nearly) every article and say nothing about balance changes.
-BOILERPLATE_SECTIONS = frozenset(
-    {
-        "mid-patch updates",
-        "patch highlights",
-        "replay download limits",
-        "mythic shop update",
-        "minimum system requirements",
-        "upcoming skins & chromas",
-        "related articles",
-    }
-)
-SECTION_EMOJIS = {
-    "champions": "\U0001F9D9",  # mage
-    "items": "\U0001F6E1\uFE0F",  # shield
-}
-DEFAULT_SECTION_EMOJI = "\U0001F527"  # wrench
+ARTICLE_VERSIONS_MAX_ENTRIES = 10
 
 _NEXT_DATA_RE = re.compile(
     r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>',
@@ -129,59 +115,121 @@ def parse_patch_listing(html, *, base_url=LEAGUE_SITE_BASE_URL):
     return sorted(articles.values(), key=lambda article: article["published_at"], reverse=True)
 
 
-class _ArticleSectionParser(HTMLParser):
-    """Collect `<h2>` section titles and the `<h3 class="change-title">` entries under them."""
+@dataclass(frozen=True)
+class PatchArticleContent:
+    highlights_image: str | None
+    fingerprint: str
 
-    def __init__(self):
+
+class _ArticleContentParser(HTMLParser):
+    """Read patch sections, excluding navigation, scripts, authors and related articles."""
+
+    def __init__(self, base_url):
         super().__init__(convert_charrefs=True)
-        self.sections = []
-        self._capture = None  # "section" | "entry" | None
-        self._buffer = []
+        self.base_url = base_url
+        self.highlights_image = None
+        self.parts = []
+        self.recognized = False
+        self.active = False
+        self.in_highlights = False
+        self.heading = None
+        self.heading_id = ""
+        self.ignored = None
+        self.links = []
+        self.finished = False
+        self.has_text = False
+
+    def _image_url(self, value):
+        try:
+            url = urljoin(self.base_url, value or "")
+            parsed = urlsplit(url)
+        except ValueError:
+            return None
+        return url if value and parsed.scheme == "https" and parsed.netloc else None
 
     def handle_starttag(self, tag, attrs):
+        if self.finished or self.ignored:
+            return
+        if tag in ("script", "style", "noscript"):
+            self.ignored = tag
+            return
+        attrs = dict(attrs)
         if tag == "h2":
-            self._capture, self._buffer = "section", []
-        elif tag == "h3":
-            classes = (dict(attrs).get("class") or "").split()
-            if "change-title" in classes and self.sections:
-                self._capture, self._buffer = "entry", []
+            self.heading, self.heading_id = [], attrs.get("id") or ""
+            self.in_highlights = False
+        elif tag == "a":
+            self.links.append(attrs.get("href"))
+        elif tag == "img" and self.in_highlights and self.highlights_image is None:
+            # Riot links the full-sized overview around its displayed image.
+            linked = self.links[-1] if self.links else None
+            linked = self._image_url(linked)
+            if linked and not urlsplit(linked).path.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")):
+                linked = None
+            for value in (linked, attrs.get("data-src"), attrs.get("src")):
+                if url := self._image_url(value):
+                    self.highlights_image = url
+                    break
+        elif self.active and tag in ("p", "li", "br", "hr", "blockquote", "h3", "h4", "tr"):
+            self.parts.append("\n")
 
     def handle_endtag(self, tag):
-        if self._capture == "section" and tag == "h2":
-            title = _WHITESPACE_RE.sub(" ", "".join(self._buffer)).strip()
-            if title:
-                self.sections.append((title, []))
-            self._capture = None
-        elif self._capture == "entry" and tag == "h3":
-            name = _WHITESPACE_RE.sub(" ", "".join(self._buffer)).strip()
-            if name and name not in self.sections[-1][1]:
-                self.sections[-1][1].append(name)
-            self._capture = None
+        if self.ignored:
+            if tag == self.ignored:
+                self.ignored = None
+            return
+        if self.finished:
+            return
+        if tag == "h2" and self.heading is not None:
+            title = _clean_text("".join(self.heading))
+            self.heading = None
+            if title.casefold() == "related articles":
+                self.finished = True
+            elif title:
+                known = self.heading_id.startswith("patch-") or title.casefold() in (
+                    "patch highlights", "mid-patch updates", "champions", "items",
+                )
+                if not self.active and not known:
+                    return
+                self.active = True
+                self.in_highlights = title.casefold() == "patch highlights" or self.heading_id == "patch-patch-highlights"
+                self.recognized |= known
+                self.parts.extend(("\n", title, "\n"))
+        elif tag == "a" and self.links:
+            self.links.pop()
+        elif self.active and tag in ("p", "li", "blockquote", "h3", "h4", "tr"):
+            self.parts.append("\n")
 
     def handle_data(self, data):
-        if self._capture is not None:
-            self._buffer.append(data)
+        if self.ignored or self.finished:
+            return
+        if self.heading is not None:
+            self.heading.append(data)
+        elif self.active:
+            self.parts.append(data)
+            self.has_text |= bool(data.strip())
 
 
-def parse_patch_article_sections(html):
-    """Return [(section_title, [entry names])] in article order, without boilerplate sections."""
-    parser = _ArticleSectionParser()
+def parse_patch_article_content(html, *, base_url=LEAGUE_SITE_BASE_URL):
+    """Main overview URL and visible-section text digest; never hash the entire page."""
+    match = _NEXT_DATA_RE.search(html or "")
+    if match:
+        data = json.loads(match.group(1))
+        bodies = [node["body"] for node in _iter_dicts(data)
+                  if node.get("type") == "html" and isinstance(node.get("body"), str)
+                  and "<h2" in node["body"]]
+        if bodies:
+            html = max(bodies, key=len)
+    parser = _ArticleContentParser(base_url)
     parser.feed(html or "")
     parser.close()
-    return [
-        (title, entries)
-        for title, entries in parser.sections
-        if title.casefold() not in BOILERPLATE_SECTIONS
-    ]
+    if not parser.recognized or not (parser.has_text or parser.highlights_image):
+        raise PatchNotesParseError("Article has no recognizable patch content.")
+    text = _WHITESPACE_RE.sub(" ", "".join(parser.parts)).strip()
+    return PatchArticleContent(parser.highlights_image, hashlib.sha256(text.encode("utf-8")).hexdigest())
 
 
-def _format_names(names):
-    shown = names[:MAX_NAMES_PER_SECTION]
-    text = ", ".join(shown)
-    hidden = len(names) - len(shown)
-    if hidden > 0:
-        text += f", +{hidden} more"
-    return text
+def format_patch_update(article):
+    return f"🛠️ **Hotfix/update: {article['title']}**\nThe patch notes have been updated.\n🔗 <{article['url']}>"
 
 
 def _pack_lines(lines, max_len=DISCORD_MESSAGE_LIMIT):
@@ -201,12 +249,8 @@ def _pack_lines(lines, max_len=DISCORD_MESSAGE_LIMIT):
     return messages
 
 
-def format_patch_post(article, sections=None):
-    """Render the Discord message(s) for one patch article.
-
-    `sections` is the parsed article body; None/empty means the article could not be read, in
-    which case the post falls back to title, date, blurb and link.
-    """
+def format_patch_post(article):
+    """Title, date, blurb and link; the worker attaches the main highlights image."""
     lines = [f"\U0001F4DC **{article['title']}**"]
     published_at = article.get("published_at")
     if published_at:
@@ -217,18 +261,8 @@ def format_patch_post(article, sections=None):
             description = description[: DESCRIPTION_MAX_CHARS - 3].rstrip() + "..."
         lines.append(f"> {description}")
 
-    named = [(title, entries) for title, entries in (sections or []) if entries]
-    unnamed = [title for title, entries in (sections or []) if not entries]
-    if named or unnamed:
-        lines.append("")
-    for title, entries in named:
-        emoji = SECTION_EMOJIS.get(title.casefold(), DEFAULT_SECTION_EMOJI)
-        lines.append(f"{emoji} **{title} ({len(entries)}):** {_format_names(entries)}")
-    if unnamed:
-        lines.append(f"\U0001F9E9 **Also in this patch:** {', '.join(unnamed)}")
-
     lines.append("")
-    lines.append(f"\U0001F517 {article['url']}")
+    lines.append(f"\U0001F517 <{article['url']}>")
     return _pack_lines(lines)
 
 
@@ -245,10 +279,26 @@ def load_seen_state(raw_value):
     return [str(key) for key in data.get("keys") or []]
 
 
-def dump_seen_state(keys):
+def dump_seen_state(keys, article_versions=None):
     # Newest keys are appended last; keep only the most recent entries.
     unique = list(dict.fromkeys(keys))
-    return json.dumps({"keys": unique[-SEEN_STATE_MAX_ENTRIES:]}, separators=(",", ":"))
+    state = {"keys": unique[-SEEN_STATE_MAX_ENTRIES:]}
+    if article_versions is not None:
+        state["article_versions"] = dict(list(article_versions.items())[-ARTICLE_VERSIONS_MAX_ENTRIES:])
+    return json.dumps(state, separators=(",", ":"))
+
+
+def load_article_versions(raw_value):
+    """Old seen-state records have no digests; initialize them silently."""
+    try:
+        state = json.loads(raw_value) if raw_value else {}
+    except (TypeError, ValueError):
+        return {}
+    versions = state.get("article_versions") if isinstance(state, dict) else None
+    if not isinstance(versions, dict):
+        return {}
+    return {url: digest for url, digest in list(versions.items())[-ARTICLE_VERSIONS_MAX_ENTRIES:]
+            if isinstance(digest, str) and len(digest) == 64}
 
 
 def article_keys(article):

@@ -76,11 +76,11 @@ These are the priorities behind most decisions in this repo. New changes should 
 - `src/esports_logic.py`
   - pure event parsing, snapshot diffing, and message formatting
 - `src/discord_patch_worker.py`
-  - patch-notes cycle: silent first baseline, new-article detection, posting, seen-state persistence
+  - patch-notes cycle: silent first baseline, new articles with main-overview embeds, text-only updates to the latest article, seen-state/digest persistence
 - `src/patch_notes_api.py`
-  - leagueoflegends.com client: patch-notes tag page (article list) and article page (best-effort change list)
+  - leagueoflegends.com client: patch-notes tag page (article list) and article page (best-effort main-overview URL and text digest)
 - `src/patch_notes_logic.py`
-  - pure parsing of the embedded Next.js page data (`__NEXT_DATA__`) and article `<h2>`/`<h3 class="change-title">` structure, message formatting, seen-state and scheduling helpers
+  - pure parsing of the embedded Next.js page data (`__NEXT_DATA__`) and article section structure: first image under Patch Highlights, normalized visible-section text SHA-256, message formatting, backward-compatible seen-state and scheduling helpers
 - `src/runtime/`
   - shared runtime worker loops (`workers.py`), message-store helpers (`message_store.py`), alerts and the stall watchdog (`alerts.py`), returning freed memory to the OS (`memory.py`), and stack dumps for stall alerts (`diagnostics.py`)
 - `src/db/`
@@ -179,12 +179,12 @@ All workers run continuously while connected, each with startup jitter and cycle
   - snapshot entries no longer returned by the API are dropped 7 days after their start time
 - Patch notes worker (unless `PATCH_NOTES_ENABLED=false`)
   - interval: `PATCH_NOTES_POLL_SECONDS` (default 6h, min 1h); after an error it retries after `min(poll, 3600)`
-  - sized for cheap hosting: one gzip page request (~60 KB) per check, and the CDN ignores conditional requests, so the poll interval is the cost control. Riot publishes notes about every 2 weeks (Tuesdays ~18:00 UTC)
+  - sized for cheap hosting: one listing and one current-article gzip page request per check, and the CDN ignores conditional requests, so the poll interval is the cost control. Riot publishes notes about every 2 weeks (Tuesdays ~18:00 UTC)
   - persists `patch_notes_last_checked_at`; on startup it waits out the remaining interval, so restarts/redeploys don't add requests
   - first observation (no `patch_notes_seen`) is baseline only
-  - posts each unseen article published within the last 7 days in `EVENTS_CHANNEL_ID`, oldest first; the article page is fetched only then, for the changed champion/item names (falls back to title/blurb/link)
-  - an article counts as seen by CMS id or URL, so a change to one of them doesn't cause a repost; seen-state keeps the latest 50 keys
-  - listing fetch/parse failures and Discord send failures count as errors (stall watchdog alerts after 4 missed polls); seen-state is saved after each posted article
+  - posts each unseen article published within the last 7 days in `EVENTS_CHANNEL_ID`, oldest first; the existing article read supplies a single main highlights image (falls back to title/blurb/link if missing or rejected)
+  - an article counts as seen by CMS id or URL, so a change to one of them doesn't cause a repost; seen-state keeps the latest 50 keys and up to 10 article URL/text-digest pairs. The latest article is rechecked even when its original publication is older than 7 days. Changes send a hotfix/update notice with embeds suppressed; the first digest after install/upgrade is baseline only. Hashes ignore site metadata, scripts, image URLs, styling and whitespace; no image bytes are downloaded by the bot
+  - listing fetch/parse failures and Discord send failures count as errors (stall watchdog alerts after 4 missed polls); seen-state/digests are saved after successful announcements; failed reads never erase a previous digest
 
 ## Data Flow
 
@@ -264,7 +264,7 @@ Badges (`report_builder.py`) are separate from the score: per-minute rates shrun
     - `poro_wrapped_posted_year` (the last year whose Wrapped group post went out)
     - alert dedupe flags: `riot_401_alert_sent`, `worker_stall_alert_sent::{worker}`, `esports_auth_alert_sent`
     - esports state: `esports_match_snapshot`, `esports_schedule_posted_cycle`, `esports_weekly_schedule_posted_week`
-    - patch-notes state: `patch_notes_seen` (JSON list of posted article ids/URLs), `patch_notes_last_checked_at` (unix seconds)
+    - patch-notes state: `patch_notes_seen` (JSON posted ids/URLs plus bounded article text digests), `patch_notes_last_checked_at` (unix seconds)
 - `player_ranked_state`
   - last known rank state per `(riot_id, queue_type)`; `!remove` deletes it (with the player's recap and backfill cursors in `bot_state`) so a re-add starts from a fresh baseline instead of announcing a stale rank change. Everything else about a removed player stays: `player_daily_stats`, `player_match_stats`, `lp_history` and cached matches. Reports, records, belts, Wrapped and `!analyze` (group baselines and duo partners) only read tracked players, so the player drops out of them and comes back if added again
 - `lp_history`

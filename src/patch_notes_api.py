@@ -2,7 +2,7 @@ import asyncio
 
 import requests
 
-from src.patch_notes_logic import LEAGUE_SITE_BASE_URL, parse_patch_article_sections, parse_patch_listing
+from src.patch_notes_logic import LEAGUE_SITE_BASE_URL, parse_patch_article_content, parse_patch_listing
 
 USER_AGENT = "RiftwatcherPoro/1.0 (Discord bot; patch-notes watcher)"
 
@@ -34,11 +34,11 @@ class PatchNotesClient:
         html = await asyncio.to_thread(self._get_text, self.listing_url)
         return parse_patch_listing(html, base_url=self.base_url)
 
-    async def fetch_article_sections(self, url):
-        """Best effort: return parsed sections, or [] if the article can't be fetched/read."""
+    async def fetch_article_content(self, url):
+        """Best effort: overview image and text digest, or None on read/parse failure."""
         try:
             html = await asyncio.to_thread(self._get_text, url)
-            return parse_patch_article_sections(html)
-        except Exception as exc:  # Network errors or markup changes: post without the change list.
-            self.log(f"[patch] Could not read article sections from {url}: {exc}")
-            return []
+            return parse_patch_article_content(html, base_url=url)
+        except Exception as exc:
+            self.log(f"[patch] Could not read article content from {url}: {exc}")
+            return None

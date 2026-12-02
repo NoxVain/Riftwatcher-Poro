@@ -129,10 +129,11 @@ Start with:
   - first-seen unranked -> ranked transitions are baseline only (no alert)
 - Patch notes post in `EVENTS_CHANNEL_ID` when Riot publishes a new League patch (on by default):
   - title, publish date (shown in each reader's locale), Riot's short blurb, and the article link
-  - names of changed champions and items, plus other sections in the patch (e.g. ARAM: Mayhem, Arena)
+  - the main Patch Highlights overview image replaces champion/item/other-section lists; mode-specific images are omitted
   - falls back to title/blurb/link if the article body can't be read
   - data source: the leagueoflegends.com patch-notes page (Riot has no official patch-notes API)
-  - first check is a silent baseline, so the current patch isn't posted on deploy; mid-patch updates aren't re-posted
+  - first check is a silent baseline; subsequent visible-text changes to the latest article produce one text-only hotfix/update notice with no image or link preview
+  - checks reuse the current schedule: the listing plus the latest article page (new-article page reads are reused); no extra League API requests or image downloads by the bot
 - Daily performance badges are computed from ranked matches only.
   - Categories: 🌾 CS, 🏰 objective damage, 💥 champion damage, ❤️ healing, 🛡️ damage taken, 🗡️ kills, ☠️ deaths, 👁️ vision.
   - Badges compare per-minute rates (not totals), blended toward the group average by games played so short hot streaks don't dominate.

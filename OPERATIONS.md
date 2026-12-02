@@ -133,13 +133,14 @@ Expected behavior (enabled unless `PATCH_NOTES_ENABLED=false`):
 - First check baselines silently: log `[patch] Baselined N patch articles without posting`. The current patch is never posted on first deploy.
 - Checks every `PATCH_NOTES_POLL_SECONDS` (default `21600` = 6h, minimum `3600`); failed checks retry after `min(poll, 3600)` seconds. Riot publishes notes about every 2 weeks (Tuesdays ~18:00 UTC), so a post normally lands the same day.
 - The last check time is persisted (`patch_notes_last_checked_at`), so restarts and redeploys resume the schedule instead of fetching again.
-- Each new article is posted once in `EVENTS_CHANNEL_ID` (title, date, blurb, changed champions/items, link). Posted articles are tracked in `patch_notes_seen`. Articles older than 7 days are never posted (e.g. after long downtime).
-- Mid-patch updates to an already-posted article are not re-posted.
+- Each new article is posted once in `EVENTS_CHANNEL_ID` (title, date, blurb, main Patch Highlights image, link). Posted articles are tracked in `patch_notes_seen`. Articles older than 7 days are never posted (e.g. after long downtime).
+- Each check also reads the latest article and compares normalized patch-section text. A change posts one text-only `Hotfix/update` notice with the link preview suppressed. The first digest on install/upgrade is stored silently; restarts preserve it. Older patch articles are not repeatedly fetched. Listing and article reads are website traffic, not extra League API calls.
 
 If posts stop or look wrong:
 1. Check `!health` for the `patch` worker error count; the stall watchdog alerts in `EVENTS_CHANNEL_ID` after 4 missed polls (24h by default).
 2. Logs with `PatchNotesParseError` (`no __NEXT_DATA__ payload` / `contained no patch articles`) mean leagueoflegends.com changed its page structure; `src/patch_notes_logic.py` needs updating.
-3. A post without the champion/item lines (log `[patch] Could not read article sections`) means the article page couldn't be read; the post still includes the link.
+3. `highlights_image=False` in a `[patch] Posted` log means no main overview was available; `[patch] Could not read article content` means the page could not be read/recognized. New-article posts still include title/blurb/link. Failed reads do not erase update digests. `[patch] Highlights image rejected` means Discord rejected the image embed; the post falls back to text.
+   - `[patch] Initialized update tracking without posting` is a silent upgrade baseline. `[patch] Posted hotfix/update` confirms an edited latest article was announced. Unchanged text, styling, image URL changes and site metadata do not trigger notices.
 4. To re-post the latest patch, remove its id/URL from the `patch_notes_seen` JSON in `bot_state` and delete `patch_notes_last_checked_at` (the next check then runs right after restart). Deleting `patch_notes_seen` entirely re-baselines silently instead.
 
 ## Daily Scoreboard Duplicate Message Guard

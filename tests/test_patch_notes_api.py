@@ -55,15 +55,20 @@ def test_fetch_articles_raises_on_redesigned_page(monkeypatch):
         asyncio.run(make_client().fetch_articles())
 
 
-def test_fetch_article_sections_parses_article(monkeypatch):
+def test_fetch_article_content_parses_article(monkeypatch):
     monkeypatch.setattr(patch_notes_api.requests, "get", lambda *a, **k: FakeResponse(200, ARTICLE_HTML))
-    sections = asyncio.run(make_client().fetch_article_sections("https://x/"))
-    assert sections[0] == ("Champions", ["Azir", "Nunu & Willump"])
+    content = asyncio.run(make_client().fetch_article_content("https://x/"))
+    assert content.highlights_image == "https://cdn.example/overview.png"
 
 
-def test_fetch_article_sections_returns_empty_on_failure(monkeypatch):
+def test_fetch_article_content_returns_none_on_failure(monkeypatch):
     def boom(*_a, **_k):
         raise patch_notes_api.requests.ConnectionError("offline")
 
     monkeypatch.setattr(patch_notes_api.requests, "get", boom)
-    assert asyncio.run(make_client().fetch_article_sections("https://x/")) == []
+    assert asyncio.run(make_client().fetch_article_content("https://x/")) is None
+
+
+def test_unrecognized_article_is_a_best_effort_failure(monkeypatch):
+    monkeypatch.setattr(patch_notes_api.requests, "get", lambda *a, **k: FakeResponse(200, "<h2>Try again later</h2>"))
+    assert asyncio.run(make_client().fetch_article_content("https://x/")) is None

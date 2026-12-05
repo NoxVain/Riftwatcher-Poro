@@ -776,10 +776,12 @@ class MessageReturningChannel(FakeChannel):
 
 
 def _run_single_match_recap(
-    channel, state, *, win, queue_id=420, champion_icons=None, champion_id=103, logs=None, set_cursor=True
+    channel, state, *, win, queue_id=420, champion_icons=None, champion_id=103,
+    logs=None, set_cursor=True, participants=None, end_ms=None,
 ):
     riot = FakeRiotClient()
-    end_ms = int(datetime.now(tz=timezone.utc).timestamp() * 1000) - 60_000
+    if end_ms is None:
+        end_ms = int(datetime.now(tz=timezone.utc).timestamp() * 1000) - 60_000
     riot.puuid_by_riot_id = {"Alpha#NA1": "puuid-a"}
     riot.recent_ids_by_puuid = {"puuid-a": ["NA1_2", "NA1_1"]}
     riot.match_info_by_id = {
@@ -788,7 +790,9 @@ def _run_single_match_recap(
                 "queueId": queue_id,
                 "gameDuration": 1800,
                 "gameEndTimestamp": end_ms,
-                "participants": [dict(_participant("puuid-a", win=win), championId=champion_id)],
+                "participants": participants if participants is not None else [
+                    dict(_participant("puuid-a", win=win), championId=champion_id)
+                ],
             }
         }
     }
@@ -982,6 +986,85 @@ class RejectingCardChannel(MessageReturningChannel):
             response = type("Response", (), {"status": 400, "reason": "Bad Request"})()
             raise discord.HTTPException(response, "Invalid Form Body")
         return await super().send(message, tts=tts)
+
+
+def _performance_participants():
+    return [
+        dict(_participant("puuid-a", win=False), teamId=100, goldEarned=9800,
+             kills=1, deaths=11, assists=2),
+        dict(_participant("enemy-mid", win=True), teamId=200, goldEarned=14000),
+        dict(_participant("random-top", win=False), teamId=100, teamPosition="TOP",
+             championName="Renekton", goldEarned=9800, kills=1, deaths=11, assists=2),
+        dict(_participant("enemy-top", win=True), teamId=200, teamPosition="TOP",
+             goldEarned=14000),
+    ]
+
+
+@pytest.mark.parametrize("channel_type", [MessageReturningChannel, RejectingCardChannel])
+def test_performance_labels_survive_card_fallback_and_later_lp_edit(monkeypatch, channel_type):
+    end_ts = 1_800_000_000
+    monkeypatch.setattr(time, "time", lambda: end_ts + 120)
+    calls = []
+    original_fetch = FakeRiotClient.fetch_match_info
+
+    async def fetch(client, match_id):
+        calls.append(match_id)
+        return await original_fetch(client, match_id)
+
+    monkeypatch.setattr(FakeRiotClient, "fetch_match_info", fetch)
+    channel, state, logs = channel_type(), {}, []
+    _run_single_match_recap(
+        channel, state, win=False, participants=_performance_participants(),
+        end_ms=end_ts * 1000, logs=logs,
+    )
+
+    label = (
+        "-# ⚠️ **Disgusting teammate alert** · Top Renekton · "
+        "**−4,200g at end**"
+    )
+    assert label in channel.sent[0].display
+    assert "Stinker alert" not in channel.sent[0].display
+    assert channel.sent[0].display.index("Healing") < channel.sent[0].display.index(label)
+    enriched_calls = list(calls)
+    assert any("lane_gap_alerts=1" in line for line in logs)
+    assert asyncio.run(handle_lp_event(
+        riot_id="Alpha#NA1",
+        event=_lp_event(won=False, delta=-18, league_points=22, observed_at=end_ts + 120),
+        recap_channel=channel, db_get_state=state.get, db_set_state=state.__setitem__,
+        log=logs.append, now=end_ts + 120,
+    ))
+    assert label in channel.sent[0].display
+    assert "40LP → **22LP\u00a0(-18)**" in channel.sent[0].display
+    # Compare with enrichment disabled, including the existing streak scan.
+    monkeypatch.setattr("src.discord_recap_worker.build_performance_tags", lambda *_a, **_k: {})
+    calls.clear()
+    _run_single_match_recap(
+        channel_type(), {}, win=False, participants=_performance_participants(),
+        end_ms=end_ts * 1000,
+    )
+    assert enriched_calls == calls
+
+
+@pytest.mark.parametrize("helper", ["build_performance_tags", "format_performance_tags"])
+def test_optional_performance_failure_still_posts_recap(monkeypatch, helper):
+    from src import discord_recap_worker
+
+    def fail(*_args, **_kwargs):
+        raise ValueError("unavailable enrichment")
+
+    monkeypatch.setattr(discord_recap_worker, helper, fail)
+    monkeypatch.setattr(time, "time", lambda: 1_800_000_120)
+    channel, state, logs = MessageReturningChannel(), {}, []
+    _run_single_match_recap(
+        channel, state, win=False, participants=_performance_participants(),
+        end_ms=1_800_000_000_000, logs=logs,
+    )
+
+    assert len(channel.sent) == 1
+    assert "**Ahri** Mid" in channel.sent[0].display
+    assert "alert**" not in channel.sent[0].display
+    assert state[_state_key("Alpha#NA1")] == "NA1_2"
+    assert any("Performance tags skipped" in line and "ValueError" in line for line in logs)
 
 
 def test_rejected_card_falls_back_to_plain_text_and_lp_still_edits():

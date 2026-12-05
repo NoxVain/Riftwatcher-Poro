@@ -65,6 +65,7 @@ Checked 2026-10-27 against the 12,426 cached matches. These fields are in the ca
 ### 2026-10-25 to 2026-11-16
 
 - Match recaps:
+  - Ranked-only **Disgusting teammate alert** labels on one compact line, requiring severe KDA, death rate and role-matched gold deficit together. Random teammates exclude watched players/roles; the worst qualifying teammate shows role, champion and final gold deficit. Existing payloads only; no extra Riot calls, with optional failures leaving recaps intact.
   - LP gain/loss on Solo/Duo and Flex lines from the rank worker's existing polls (no extra Riot requests); edited into posted recaps; before-and-after LP and both ranks on promotions/demotions.
   - Backfill rests a player for 7 days once a pass finds their whole history cached, instead of starting over at once (it re-read ~1,000 cached matches per player all day, cached nothing, and caused every Riot 429 on 2026-10-30/31).
   - Recaps Discord refuses with a 429 or 5xx (2026-10-31: a Cloudflare block lost one) are held back and re-posted on later cycles for up to 3 hours, instead of being lost.

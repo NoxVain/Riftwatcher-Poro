@@ -65,6 +65,10 @@ These are the priorities behind most decisions in this repo. New changes should 
 - `src/discord_recap_worker.py`
   - new-match detection and recap posting
   - post-recap stats resync
+- `src/recap_performance.py`
+  - pure Solo/Duo/Flex performance labels from the match payload already fetched for recaps; only compact formatted strings survive the fetch loop, with no new API/DB calls
+  - compares unique opposing roles using gold earned, KDA and deaths per duration; watched players and their roles are excluded from teammate candidates, and the largest qualifying same-team deficit wins
+  - incomplete watchlist resolution suppresses teammate labels; missing/ambiguous role data skips the affected matchup; classification/formatting failures are logged and normal recaps still post
 - `src/discord_rank_worker.py`
   - rank-state diffing and alert posting
 - `src/discord_backfill_worker.py`

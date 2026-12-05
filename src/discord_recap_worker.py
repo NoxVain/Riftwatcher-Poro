@@ -29,6 +29,7 @@ from src.discord_text import (
     streak_tts_enabled_state_key,
 )
 from src.match_stats import STATS_VERSION, STATS_VERSION_KEY, extract_player_match_rows
+from src.recap_performance import build_performance_tags, format_performance_tags
 from src.recap_cards import (
     RESULT_ACCENTS,
     CardMatch,
@@ -446,6 +447,7 @@ async def process_recap_cycle(
 
     puuid_to_riot_id = {puuid: riot_id for riot_id, puuid in puuid_by_riot_id.items()}
     match_entries = []
+    performance_tags_by_match = {}
     # (end_ts, match_id, stats rows with riot_id) for ranked games: checked for group records.
     record_matches = []
     failed_match_ids = set()
@@ -476,6 +478,21 @@ async def process_recap_cycle(
             continue
         duration_seconds = get_match_duration_seconds(match_info)
         match_entries.append((end_ts, match_id, queue_id, duration_seconds, tracked_participants))
+        try:
+            tags = build_performance_tags(
+                match_info, set(puuid_to_riot_id),
+                complete_watchlist=all(puuid_by_riot_id.get(riot_id) for riot_id in friends),
+            )
+            performance_tags_by_match[match_id] = {
+                puuid: format_performance_tags(tag) for puuid, tag in tags.items()
+            }
+            if tags:
+                log(
+                    f"[recap] Performance tags for {match_id}: "
+                    f"lane_gap_alerts={len(tags)}."
+                )
+        except Exception as exc:
+            log(f"[recap] Performance tags skipped for {match_id}: {type(exc).__name__}: {exc}")
         if queue_id in RECORD_QUEUE_IDS and db_iter_record_rows is not None:
             stats_rows = extract_player_match_rows(match_info, set(puuid_to_riot_id))
             for row in stats_rows:
@@ -539,6 +556,9 @@ async def process_recap_cycle(
                 ),
                 show_result=result == "Mixed results",
             )
+            performance = performance_tags_by_match.get(match_id, {}).get(participant.get("puuid"))
+            if performance:
+                player_line += f"\n{performance}"
             waiting_before = len(lp_waiting)
             lp_queue_type = QUEUE_TYPE_BY_QUEUE_ID.get(queue_id)
             if lp_queue_type is not None:

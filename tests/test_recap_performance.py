@@ -34,9 +34,9 @@ def test_one_extremely_bad_random_adds_role_champion_and_final_gold_deficit():
     payload = match()
     make_bad(payload)
     tags = build_performance_tags(payload, {WATCHED})[WATCHED]
-    assert not tags.stinker_alert and tags.teammate.gold_deficit == 4200
+    assert tags.gold_deficit == 4200
     text = format_performance_tags(tags)
-    assert text == "-# ⚠️ **Mega lane gap alert** · Top Renekton · **−4,200g at end**"
+    assert text == "-# ⚠️ **Disgusting teammate alert** · Top Renekton · **−4,200g at end**"
     assert "peak" not in text and "100-TOP" not in text
 
 
@@ -44,7 +44,7 @@ def test_largest_qualifying_deficit_wins_not_the_first_random_player():
     payload = match()
     make_bad(payload)
     make_bad(payload, "JUNGLE", own_gold=9000, enemy_gold=15000)
-    gap = build_performance_tags(payload, {WATCHED})[WATCHED].teammate
+    gap = build_performance_tags(payload, {WATCHED})[WATCHED]
     assert gap.role == "JUNGLE" and gap.gold_deficit == 6000
 
 
@@ -52,8 +52,7 @@ def test_watched_teammate_is_never_treated_as_a_random():
     payload = match()
     make_bad(payload)
     tags = build_performance_tags(payload, {WATCHED, "100-TOP"})
-    assert WATCHED not in tags
-    assert tags["100-TOP"].stinker_alert and tags["100-TOP"].teammate is None
+    assert tags == {}
 
 
 def test_a_bad_enemy_is_not_a_teammate_alert_for_the_other_team():
@@ -63,14 +62,14 @@ def test_a_bad_enemy_is_not_a_teammate_alert_for_the_other_team():
     assert WATCHED in tags and "200-MIDDLE" not in tags
 
 
-def test_stinker_alert_and_teammate_alert_can_share_one_compact_line():
+def test_watched_players_poor_performance_never_gets_its_own_alert():
     payload = match()
+    make_bad(payload, "MIDDLE")
+    assert build_performance_tags(payload, {WATCHED}) == {}
     make_bad(payload)
-    make_bad(payload, "MIDDLE", own_gold=7000, enemy_gold=12000)
-    tags = build_performance_tags(payload, {WATCHED})[WATCHED]
-    text = format_performance_tags(tags)
-    assert tags.stinker_alert and "Mega lane gap alert" in text
-    assert "Stinker alert" in text and "\n" not in text
+    text = format_performance_tags(build_performance_tags(payload, {WATCHED})[WATCHED])
+    assert text.count("alert") == 1 and "Disgusting teammate alert" in text
+    assert "Stinker alert" not in text and "\n" not in text
 
 
 @pytest.mark.parametrize("queue", [420, 440])
@@ -78,15 +77,15 @@ def test_stinker_alert_and_teammate_alert_can_share_one_compact_line():
 def test_ranked_scope_includes_bad_performances_even_when_the_team_wins(queue, won):
     payload = match()
     payload["info"]["queueId"] = queue
-    actor = make_bad(payload, "MIDDLE")
-    actor["win"] = won
-    assert build_performance_tags(payload, {WATCHED})[WATCHED].stinker_alert
+    make_bad(payload, "TOP")
+    player(payload, "MIDDLE")["win"] = won
+    assert build_performance_tags(payload, {WATCHED})[WATCHED].gold_deficit > 0
 
 
 @pytest.mark.parametrize("queue", [400, 430, 450, 1700, 1750, 710, None])
 def test_other_queues_are_never_tagged(queue):
     payload = match()
-    make_bad(payload, "MIDDLE")
+    make_bad(payload, "TOP")
     payload["info"]["queueId"] = queue
     assert build_performance_tags(payload, {WATCHED}) == {}
 
@@ -95,47 +94,46 @@ def test_other_queues_are_never_tagged(queue):
                                   {"goldEarned": 11500}, {"deaths": 10, "assists": 7}])
 def test_several_severe_signs_are_required_not_just_deaths_or_gold(change):
     payload = match()
-    actor = make_bad(payload, "MIDDLE")
+    actor = make_bad(payload, "TOP")
     actor.update(change)
     assert build_performance_tags(payload, {WATCHED}) == {}
 
 
 def test_death_rate_protects_long_games_and_short_games_are_skipped():
     payload = match()
-    make_bad(payload, "MIDDLE")
+    make_bad(payload, "TOP")
     payload["info"]["gameDuration"] = 60 * 60
     assert build_performance_tags(payload, {WATCHED}) == {}
     payload["info"]["gameDuration"] = 899
     assert build_performance_tags(payload, {WATCHED}) == {}
     payload["info"]["gameDuration"] = 900
-    assert build_performance_tags(payload, {WATCHED})[WATCHED].stinker_alert
-    player(payload, "MIDDLE")["gameEndedInEarlySurrender"] = True
+    assert build_performance_tags(payload, {WATCHED})[WATCHED].gold_deficit > 0
+    player(payload, "TOP")["gameEndedInEarlySurrender"] = True
     assert build_performance_tags(payload, {WATCHED}) == {}
 
 
 def test_both_absolute_and_relative_gold_deficits_are_required_at_boundaries():
     payload = match()
-    actor = make_bad(payload, "MIDDLE", own_gold=7000, enemy_gold=10000)
+    actor = make_bad(payload, "TOP", own_gold=7000, enemy_gold=10000)
     actor.update(kills=0, assists=9, deaths=12)  # Exactly the maximum KDA.
-    assert build_performance_tags(payload, {WATCHED})[WATCHED].stinker_alert
+    assert build_performance_tags(payload, {WATCHED})[WATCHED].gold_deficit > 0
     actor["goldEarned"] = 7001
     assert build_performance_tags(payload, {WATCHED}) == {}
-    player(payload, "MIDDLE", 200)["goldEarned"] = 10001  # 3,000g, but below 30%.
+    player(payload, "TOP", 200)["goldEarned"] = 10001  # 3,000g, but below 30%.
     assert build_performance_tags(payload, {WATCHED}) == {}
 
 
 def test_supports_have_a_lower_absolute_gold_threshold_and_need_no_cs_check():
     payload = match()
     make_bad(payload, "UTILITY", own_gold=4000, enemy_gold=6000)
-    tags = build_performance_tags(payload, {"100-UTILITY"})
-    assert tags["100-UTILITY"].stinker_alert
-    assert "Mega lane gap alert" not in format_performance_tags(tags["100-UTILITY"])
+    gap = build_performance_tags(payload, {WATCHED})[WATCHED]
+    assert gap.role == "UTILITY" and gap.gold_deficit == 2000
 
 
 @pytest.mark.parametrize("key", ["kills", "deaths", "assists", "goldEarned"])
 def test_missing_stats_are_not_zeroes(key):
     payload = match()
-    actor = make_bad(payload, "MIDDLE")
+    actor = make_bad(payload, "TOP")
     del actor[key]
     assert build_performance_tags(payload, {WATCHED}) == {}
 
@@ -143,7 +141,7 @@ def test_missing_stats_are_not_zeroes(key):
 @pytest.mark.parametrize("value", [None, -1, float("nan"), float("inf"), True, "9800"])
 def test_invalid_stat_values_do_not_create_an_alert(value):
     payload = match()
-    make_bad(payload, "MIDDLE")["goldEarned"] = value
+    make_bad(payload, "TOP")["goldEarned"] = value
     assert build_performance_tags(payload, {WATCHED}) == {}
 
 
@@ -157,12 +155,11 @@ def test_missing_or_ambiguous_opponent_roles_are_skipped():
     assert build_performance_tags(payload, {WATCHED}) == {}
 
 
-def test_incomplete_watchlist_suppresses_teammate_tags_but_retains_own_alert():
+def test_incomplete_watchlist_suppresses_teammate_tags():
     payload = match()
     make_bad(payload)
     make_bad(payload, "MIDDLE")
-    tags = build_performance_tags(payload, {WATCHED}, complete_watchlist=False)
-    assert tags[WATCHED].stinker_alert and tags[WATCHED].teammate is None
+    assert build_performance_tags(payload, {WATCHED}, complete_watchlist=False) == {}
 
 
 def test_champion_markdown_is_escaped_and_random_player_names_are_not_shown():

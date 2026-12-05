@@ -31,12 +31,6 @@ class LaneGap:
     gold_deficit: int
 
 
-@dataclass(frozen=True)
-class PerformanceTags:
-    stinker_alert: bool
-    teammate: LaneGap | None
-
-
 def _number(participant: dict, key: str) -> int | float | None:
     value = participant.get(key)
     if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
@@ -66,12 +60,14 @@ def _severe_deficit(player: dict, opponent: dict, seconds: int) -> int | None:
 
 def build_performance_tags(
     match_info: dict, watched_puuids: set[str], *, complete_watchlist: bool = True,
-) -> dict[str, PerformanceTags]:
+) -> dict[str, LaneGap]:
     """One per-player result; teammate labels exclude watched players and their roles.
 
     If any watched identity was unresolved this cycle, suppress teammate labels:
     an unresolved watched player must never accidentally be blamed as a random.
     """
+    if not complete_watchlist:
+        return {}
     watched_puuids = {puuid for puuid in watched_puuids if isinstance(puuid, str) and puuid}
     info = match_info.get("info", {})
     if info.get("queueId") not in RANKED_QUEUES:
@@ -99,42 +95,32 @@ def build_performance_tags(
     watched = [player for player in participants if player.get("puuid") in watched_puuids]
     watched_roles = {(player.get("teamId"), player.get("teamPosition")) for player in watched}
     gaps_by_team = defaultdict(list)
-    if complete_watchlist:
-        for player in participants:
-            puuid, team, role = player.get("puuid"), player.get("teamId"), player.get("teamPosition")
-            if not puuid or puuid in watched_puuids or (team, role) in watched_roles:
-                continue
-            champion = player.get("championName")
-            if not isinstance(champion, str) or not champion.strip():
-                continue
-            deficit = deficit_for(player)
-            if deficit is not None:
-                gaps_by_team[team].append(LaneGap(role, champion, deficit))
+    for player in participants:
+        puuid, team, role = player.get("puuid"), player.get("teamId"), player.get("teamPosition")
+        if not puuid or puuid in watched_puuids or (team, role) in watched_roles:
+            continue
+        champion = player.get("championName")
+        if not isinstance(champion, str) or not champion.strip():
+            continue
+        deficit = deficit_for(player)
+        if deficit is not None:
+            gaps_by_team[team].append(LaneGap(role, champion, deficit))
     tags = {}
     for player in watched:
         if type(player.get("win")) is not bool:
             continue
         candidates = gaps_by_team[player.get("teamId")]
-        teammate = (
-            min(candidates, key=lambda gap: (-gap.gold_deficit, gap.role, gap.champion))
-            if candidates else None
-        )
-        stinker = deficit_for(player) is not None
-        if stinker or teammate:
-            tags[player["puuid"]] = PerformanceTags(stinker, teammate)
+        if candidates:
+            tags[player["puuid"]] = min(
+                candidates, key=lambda gap: (-gap.gold_deficit, gap.role, gap.champion)
+            )
     return tags
 
 
-def format_performance_tags(tags: PerformanceTags) -> str:
-    labels = []
-    if tags.stinker_alert:
-        labels.append("🚨 **Stinker alert**")
-    if tags.teammate:
-        gap = tags.teammate
-        role = format_recap_role({"teamPosition": gap.role})
-        champion = discord.utils.escape_markdown(gap.champion)
-        labels.append(
-            f"⚠️ **Mega lane gap alert** · {role} {champion} · "
-            f"**−{gap.gold_deficit:,}g at end**"
-        )
-    return "-# " + " | ".join(labels) if labels else ""
+def format_performance_tags(gap: LaneGap) -> str:
+    role = format_recap_role({"teamPosition": gap.role})
+    champion = discord.utils.escape_markdown(gap.champion)
+    return (
+        f"-# ⚠️ **Disgusting teammate alert** · {role} {champion} · "
+        f"**−{gap.gold_deficit:,}g at end**"
+    )

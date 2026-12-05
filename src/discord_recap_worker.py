@@ -489,8 +489,7 @@ async def process_recap_cycle(
             if tags:
                 log(
                     f"[recap] Performance tags for {match_id}: "
-                    f"stinker_alerts={sum(tag.stinker_alert for tag in tags.values())} "
-                    f"lane_gap_alerts={sum(tag.teammate is not None for tag in tags.values())}."
+                    f"lane_gap_alerts={len(tags)}."
                 )
         except Exception as exc:
             log(f"[recap] Performance tags skipped for {match_id}: {type(exc).__name__}: {exc}")

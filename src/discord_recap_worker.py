@@ -489,7 +489,7 @@ async def process_recap_cycle(
             if tags:
                 log(
                     f"[recap] Performance tags for {match_id}: "
-                    f"inter_alerts={sum(tag.inter_alert for tag in tags.values())} "
+                    f"stinker_alerts={sum(tag.stinker_alert for tag in tags.values())} "
                     f"lane_gap_alerts={sum(tag.teammate is not None for tag in tags.values())}."
                 )
         except Exception as exc:

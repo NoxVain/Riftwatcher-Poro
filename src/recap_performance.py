@@ -33,7 +33,7 @@ class LaneGap:
 
 @dataclass(frozen=True)
 class PerformanceTags:
-    inter_alert: bool
+    stinker_alert: bool
     teammate: LaneGap | None
 
 
@@ -119,16 +119,16 @@ def build_performance_tags(
             min(candidates, key=lambda gap: (-gap.gold_deficit, gap.role, gap.champion))
             if candidates else None
         )
-        inter = deficit_for(player) is not None
-        if inter or teammate:
-            tags[player["puuid"]] = PerformanceTags(inter, teammate)
+        stinker = deficit_for(player) is not None
+        if stinker or teammate:
+            tags[player["puuid"]] = PerformanceTags(stinker, teammate)
     return tags
 
 
 def format_performance_tags(tags: PerformanceTags) -> str:
     labels = []
-    if tags.inter_alert:
-        labels.append("🚨 **Inter alert**")
+    if tags.stinker_alert:
+        labels.append("🚨 **Stinker alert**")
     if tags.teammate:
         gap = tags.teammate
         role = format_recap_role({"teamPosition": gap.role})

@@ -34,7 +34,7 @@ def test_one_extremely_bad_random_adds_role_champion_and_final_gold_deficit():
     payload = match()
     make_bad(payload)
     tags = build_performance_tags(payload, {WATCHED})[WATCHED]
-    assert not tags.inter_alert and tags.teammate.gold_deficit == 4200
+    assert not tags.stinker_alert and tags.teammate.gold_deficit == 4200
     text = format_performance_tags(tags)
     assert text == "-# ⚠️ **Mega lane gap alert** · Top Renekton · **−4,200g at end**"
     assert "peak" not in text and "100-TOP" not in text
@@ -53,7 +53,7 @@ def test_watched_teammate_is_never_treated_as_a_random():
     make_bad(payload)
     tags = build_performance_tags(payload, {WATCHED, "100-TOP"})
     assert WATCHED not in tags
-    assert tags["100-TOP"].inter_alert and tags["100-TOP"].teammate is None
+    assert tags["100-TOP"].stinker_alert and tags["100-TOP"].teammate is None
 
 
 def test_a_bad_enemy_is_not_a_teammate_alert_for_the_other_team():
@@ -63,14 +63,14 @@ def test_a_bad_enemy_is_not_a_teammate_alert_for_the_other_team():
     assert WATCHED in tags and "200-MIDDLE" not in tags
 
 
-def test_inter_alert_and_teammate_alert_can_share_one_compact_line():
+def test_stinker_alert_and_teammate_alert_can_share_one_compact_line():
     payload = match()
     make_bad(payload)
     make_bad(payload, "MIDDLE", own_gold=7000, enemy_gold=12000)
     tags = build_performance_tags(payload, {WATCHED})[WATCHED]
     text = format_performance_tags(tags)
-    assert tags.inter_alert and "Mega lane gap alert" in text
-    assert "Inter alert" in text and "\n" not in text
+    assert tags.stinker_alert and "Mega lane gap alert" in text
+    assert "Stinker alert" in text and "\n" not in text
 
 
 @pytest.mark.parametrize("queue", [420, 440])
@@ -80,7 +80,7 @@ def test_ranked_scope_includes_bad_performances_even_when_the_team_wins(queue, w
     payload["info"]["queueId"] = queue
     actor = make_bad(payload, "MIDDLE")
     actor["win"] = won
-    assert build_performance_tags(payload, {WATCHED})[WATCHED].inter_alert
+    assert build_performance_tags(payload, {WATCHED})[WATCHED].stinker_alert
 
 
 @pytest.mark.parametrize("queue", [400, 430, 450, 1700, 1750, 710, None])
@@ -108,7 +108,7 @@ def test_death_rate_protects_long_games_and_short_games_are_skipped():
     payload["info"]["gameDuration"] = 899
     assert build_performance_tags(payload, {WATCHED}) == {}
     payload["info"]["gameDuration"] = 900
-    assert build_performance_tags(payload, {WATCHED})[WATCHED].inter_alert
+    assert build_performance_tags(payload, {WATCHED})[WATCHED].stinker_alert
     player(payload, "MIDDLE")["gameEndedInEarlySurrender"] = True
     assert build_performance_tags(payload, {WATCHED}) == {}
 
@@ -117,7 +117,7 @@ def test_both_absolute_and_relative_gold_deficits_are_required_at_boundaries():
     payload = match()
     actor = make_bad(payload, "MIDDLE", own_gold=7000, enemy_gold=10000)
     actor.update(kills=0, assists=9, deaths=12)  # Exactly the maximum KDA.
-    assert build_performance_tags(payload, {WATCHED})[WATCHED].inter_alert
+    assert build_performance_tags(payload, {WATCHED})[WATCHED].stinker_alert
     actor["goldEarned"] = 7001
     assert build_performance_tags(payload, {WATCHED}) == {}
     player(payload, "MIDDLE", 200)["goldEarned"] = 10001  # 3,000g, but below 30%.
@@ -128,7 +128,7 @@ def test_supports_have_a_lower_absolute_gold_threshold_and_need_no_cs_check():
     payload = match()
     make_bad(payload, "UTILITY", own_gold=4000, enemy_gold=6000)
     tags = build_performance_tags(payload, {"100-UTILITY"})
-    assert tags["100-UTILITY"].inter_alert
+    assert tags["100-UTILITY"].stinker_alert
     assert "Mega lane gap alert" not in format_performance_tags(tags["100-UTILITY"])
 
 
@@ -162,7 +162,7 @@ def test_incomplete_watchlist_suppresses_teammate_tags_but_retains_own_alert():
     make_bad(payload)
     make_bad(payload, "MIDDLE")
     tags = build_performance_tags(payload, {WATCHED}, complete_watchlist=False)
-    assert tags[WATCHED].inter_alert and tags[WATCHED].teammate is None
+    assert tags[WATCHED].stinker_alert and tags[WATCHED].teammate is None
 
 
 def test_champion_markdown_is_escaped_and_random_player_names_are_not_shown():

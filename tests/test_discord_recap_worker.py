@@ -1019,13 +1019,13 @@ def test_performance_labels_survive_card_fallback_and_later_lp_edit(monkeypatch,
     )
 
     label = (
-        "-# 🚨 **Inter alert** | ⚠️ **Mega lane gap alert** · Top Renekton · "
+        "-# 🚨 **Stinker alert** | ⚠️ **Mega lane gap alert** · Top Renekton · "
         "**−4,200g at end**"
     )
     assert label in channel.sent[0].display
     assert channel.sent[0].display.index("Healing") < channel.sent[0].display.index(label)
     enriched_calls = list(calls)
-    assert any("inter_alerts=1 lane_gap_alerts=1" in line for line in logs)
+    assert any("stinker_alerts=1 lane_gap_alerts=1" in line for line in logs)
     assert asyncio.run(handle_lp_event(
         riot_id="Alpha#NA1",
         event=_lp_event(won=False, delta=-18, league_points=22, observed_at=end_ts + 120),

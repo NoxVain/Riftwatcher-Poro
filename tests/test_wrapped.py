@@ -80,10 +80,10 @@ def year_of(rows, ranks=None):
 
 def test_window_is_this_year_until_january_then_last_year():
     year, post_at, closes_at = wrapped_window(datetime(2026, 10, 30, tzinfo=timezone.utc), OSLO)
-    assert (year, post_at, closes_at) == (2026, datetime(2026, 12, 31, 18, tzinfo=OSLO), datetime(2027, 2, 1, tzinfo=OSLO))
+    assert (year, post_at, closes_at) == (2026, datetime(2026, 12, 10, 18, tzinfo=OSLO), datetime(2027, 2, 1, tzinfo=OSLO))
     assert wrapped_window(datetime(2027, 1, 20, tzinfo=timezone.utc), OSLO)[0] == 2026
     assert wrapped_window(datetime(2027, 2, 2, tzinfo=timezone.utc), OSLO)[0] == 2027
-    assert wrapped_period(2026, OSLO) == (datetime(2026, 1, 1, tzinfo=OSLO), datetime(2026, 12, 31, 18, tzinfo=OSLO))
+    assert wrapped_period(2026, OSLO) == (datetime(2026, 1, 1, tzinfo=OSLO), datetime(2026, 12, 10, 18, tzinfo=OSLO))
 
 
 def test_load_wrapped_reads_the_year_up_to_now():
@@ -222,7 +222,7 @@ def test_group_cards_have_ranked_main_event_then_aram_and_arena():
              "Tam#EUW": [{"queue_type": "RANKED_FLEX_SR", "tier": "EMERALD", "rank_division": "I"}]}
     cards = format_group_cards(year_of(rows, ranks))
     text = "\n\n".join("\n\n".join(card) for card in cards)
-    assert cards[0][0].startswith("🎁 **Poro Wrapped 2026**")
+    assert cards[0][0].startswith("🎁 **Poro Wrapped 2026**\n-# 1 Jan to 10 Dec · all modes · ")
     assert cards[0][1].startswith("**5** games") and "\n**3** ranked · **1** ARAM · **1** Arena\n" in cards[0][1]
     assert "📜 **Ranked records of the year**" in text
     assert "❄️ **ARAM**\n-# 1 game on the Howling Abyss" in text
@@ -428,7 +428,7 @@ def post(now, *, state=None, channel=None, logs=None):
     return result, state, channel
 
 
-POST_TIME = datetime(2026, 12, 31, 18, tzinfo=OSLO).astimezone(timezone.utc)
+POST_TIME = datetime(2026, 12, 10, 18, tzinfo=OSLO).astimezone(timezone.utc)
 
 
 def test_waits_until_new_years_eve():
@@ -551,9 +551,9 @@ def test_command_shows_a_players_card_once_posted_and_open(monkeypatch):
 
 
 @pytest.mark.parametrize("now, posted", [
-    (BEFORE, None),  # before New Year's Eve
-    (datetime(2026, 12, 31, 17, 59, tzinfo=OSLO), None),  # a minute before the post
-    (datetime(2026, 12, 31, 18, 5, tzinfo=OSLO), None),  # post time, but the post hasn't gone out
+    (BEFORE, None),  # before December
+    (datetime(2026, 12, 10, 17, 59, tzinfo=OSLO), None),  # a minute before the post
+    (datetime(2026, 12, 10, 18, 5, tzinfo=OSLO), None),  # post time, but the post hasn't gone out
     (datetime(2027, 2, 3, tzinfo=timezone.utc), "2026"),  # after January
 ])
 @pytest.mark.parametrize("admin", [False, True])

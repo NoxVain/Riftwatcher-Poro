@@ -46,7 +46,7 @@ This repository is a modular Python Discord bot.
 - `src/match_stats.py`: Per-player match stats (`player_match_stats`, one row per tracked player per cached match) extracted from cached payloads by a background sync, so analysis is a SQL query instead of a payload scan.
 - `src/player_analysis.py`: Pure `!analyze` rules (guarded strengths/tips per queue) and the compact card; the handler is `src/commands/analysis_handlers.py`.
 - `src/matchup.py`: Pure `!matchup` logic (argument parsing, champion-name matching, stats and best/worst lane matchups, the card); the handler is `src/commands/matchup_handlers.py`.
-- `src/wrapped.py`: Poro Wrapped: pure year-in-review logic (awards, banter, group and personal cards) and the background task that posts the group cards in `EVENTS_CHANNEL_ID` on 31 December; the `!wrapped` handler is `src/commands/wrapped_handlers.py`.
+- `src/wrapped.py`: Poro Wrapped: pure year-in-review logic (awards, banter, group and personal cards) and the background task that posts the group cards in `EVENTS_CHANNEL_ID` on 10 December; the `!wrapped` handler is `src/commands/wrapped_handlers.py`.
 - `src/belts.py`: Weekly title belts: pure awards/defended-streak logic and the background task that posts the card in `EVENTS_CHANNEL_ID` once per closed report week.
 - `src/teammate_alert.py`: Pure "Teammate alert" rules and line for an untracked teammate's very bad ranked game; the recap worker adds it once per team at the bottom of the card.
 - `src/records.py`: Pure Hall of Fame logic (ranked-only group records, personal records, streaks) for `!records` and the "New group record" and "Personal best" recap lines; the handler is `src/commands/records_handlers.py`.

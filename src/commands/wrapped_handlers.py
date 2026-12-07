@@ -1,6 +1,6 @@
 """`!wrapped Name`: one player's Poro Wrapped card.
 
-Wrapped is a surprise: the command only exists once the group post is out (31 December,
+Wrapped is a surprise: the command only exists once the group post is out (10 December,
 18:00) and until the end of January. Outside that, `!wrapped` gets no reply at all, not
 even a wrong-channel pointer, and that goes for admins too. It's left out of `!help`.
 Read-only: pages through the year's rows in `player_match_stats` (src/wrapped.py).

@@ -5,8 +5,8 @@ game order, plus each player's current rank; no Discord, Riot or DB access excep
 posting task at the bottom. Ranked games are the main event (awards, records, the
 Ranked section of `!wrapped`); ARAM and Arena get their own sections.
 
-The group post goes to `EVENTS_CHANNEL_ID` on 31 December at 18:00 (`REPORT_TIMEZONE`)
-and covers 1 January until then. `!wrapped` opens at the same moment and closes at the
+The group post goes to `EVENTS_CHANNEL_ID` on 10 December at 18:00 (`REPORT_TIMEZONE`)
+and covers 1 January until then; later December games count in no Wrapped. `!wrapped` opens at the same moment and closes at the
 end of January; admins can run it any time to preview the year so far.
 """
 
@@ -26,7 +26,7 @@ WRAPPED_STATE_KEY = "poro_wrapped_posted_year"
 WRAPPED_ACCENT = 0xF0B232
 WRAPPED_PERSONAL_ACCENT = 0x7F77DD
 ARAM_QUEUE_IDS = frozenset({450, 720, 2400, 2450})
-POST_MONTH, POST_DAY, POST_HOUR = 12, 31, 18
+POST_MONTH, POST_DAY, POST_HOUR = 12, 10, 18
 # !wrapped stays open through January.
 CLOSE_MONTH = 2
 MIN_AWARD_GAMES = 20
@@ -80,7 +80,7 @@ def wrapped_window(now_utc, tz):
     """(year, post_at, closes_at) for the Wrapped that is next or currently open.
 
     In January it's last year's Wrapped (open until February); otherwise this year's,
-    posted on 31 December.
+    posted on 10 December.
     """
     local = now_utc.astimezone(tz)
     year = local.year - 1 if local.month < CLOSE_MONTH else local.year
@@ -625,7 +625,8 @@ def format_group_cards(wrapped, commands_channel_id=None):
         if count
     ]
     headline = [
-        f"🎁 **Poro Wrapped {wrapped.year}**\n-# 1 Jan to 31 Dec · all modes · {len(wrapped.players)} players",
+        f"🎁 **Poro Wrapped {wrapped.year}**\n-# 1 Jan to {POST_DAY} {datetime(wrapped.year, POST_MONTH, 1):%b} · all modes · "
+        f"{len(wrapped.players)} players",
         f"{_bold_count(len(wrapped.matches), 'game')} · **{hours:,}** hours together ({days} days)\n" + " · ".join(mode_counts),
     ]
     if champs:

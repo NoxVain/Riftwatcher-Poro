@@ -268,7 +268,8 @@ def detect_record_breaks(book, matches):
     `riot_id`. Only a value strictly above the record counts; when several tracked
     players in one game pass it, the best of them takes the record. Personal records
     cover every category, the bad ones too (most deaths, longest game), need MIN_GAMES_FOR_PERSONAL_BESTS
-    earlier ranked games, and are skipped where the same game set the group record.
+    earlier ranked games, and are skipped only in a category where that player's group-record
+    line already shows the value; their other categories and other players still get lines.
     Each match is added to the book afterwards, so a later game must beat an earlier one.
     Returns {(match_id, riot_id): [RecordBreak, ...]}, group records first.
     """

@@ -206,6 +206,17 @@ def test_personal_records_cover_every_category_and_group_records_come_first():
     ]
 
 
+def test_a_group_record_does_not_hide_a_teammates_personal_record_in_the_same_game():
+    book = build_record_book(
+        history(kills=10) + history(riot_id="Nox#EUW", kills=5) + history(riot_id="Duo#EUW", kills=4)
+    )
+    nox = row("Nox#EUW", days=400, kills=12)
+    duo = dict(row("Duo#EUW", days=400, kills=7), match_id=nox["match_id"], game_end_at=nox["game_end_at"])
+    breaks = detect_record_breaks(book, [(nox["match_id"], [nox, duo])])
+    assert [(b.category.key, b.personal) for b in breaks[(nox["match_id"], "Nox#EUW")]] == [("kills", False)]
+    assert [(b.category.key, b.personal) for b in breaks[(nox["match_id"], "Duo#EUW")]] == [("kills", True)]
+
+
 def test_bad_personal_records_have_their_own_wording():
     book = build_record_book([row("Tamarin#EUW", minutes=55, deaths=21, taken=90000, champion="Ezreal", days=40)])
 

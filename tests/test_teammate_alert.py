@@ -75,6 +75,15 @@ def test_support_needs_less_gold_behind():
     assert not find_teammate_alerts(match(feeder(gold=6000), enemy(gold=9500)), TRACKED)
 
 
+def test_support_only_needs_the_flat_gold_gap():
+    # 1/10/4 Zyra 3,638 behind an 11,318-gold support: only 32%, which still counts for a support.
+    zyra = feeder("100-UTILITY", role="UTILITY", champion="Zyra", kills=1, deaths=10, assists=4, gold=7680)
+    alerts = find_teammate_alerts(match(zyra, enemy("UTILITY", gold=11318), seconds=28 * 60 + 51), TRACKED)
+    assert alerts == [TeammateAlert("UTILITY", "Zyra", 1, 10, 4, 3638)]
+    under = dict(zyra, goldEarned=8900)  # 2,418 behind
+    assert find_teammate_alerts(match(under, enemy("UTILITY", gold=11318), seconds=28 * 60 + 51), TRACKED) == []
+
+
 @pytest.mark.parametrize(
     "change",
     [

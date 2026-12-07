@@ -59,7 +59,7 @@ Start with:
 - `src/recap_lp.py` - LP gain/loss for ranked recaps from the rank worker's polls
 - `src/arena_static.py` - Arena augment/item display-name loader (CommunityDragon/Data Dragon)
 - `src/recap_cards.py` - match recap cards (Components V2): packing within Discord limits, per-player components for LP edits
-- `src/teammate_alert.py` - the rare "Teammate alert" recap line for an untracked teammate who had a very bad ranked game
+- `src/teammate_alert.py` - the rare "Inter alert" recap line for an untracked teammate who had a very bad ranked game
 - `src/champion_icons.py` - recap champion display mode and portrait emojis (Data Dragon -> Discord application emojis)
 - `src/puuid_remap.py` - one-off background rewrite of old (pre key-change) PUUIDs in cached matches
 - `src/match_stats.py` - per-player match stats extracted from cached matches into `player_match_stats` (background sync)
@@ -101,7 +101,7 @@ Start with:
   - each match is a card (Discord Components V2) with a result-coloured edge: green all wins, red all losses, blurple mixed, gold Arena, grey unknown
   - large batches are split across messages at player boundaries (40 components / 4000 characters per message); a match that doesn't fit continues under a "(continued)" header
   - if Discord rejects a card, that batch is posted as the plain-text recap instead, so recaps are never lost
-  - rare teammate alert at the bottom of a ranked card, once per team, for an untracked teammate with 10+ deaths (at least 3 per 10 minutes), KDA 0.5 or lower, and at least 4,000 gold (2,500 for supports) and 35% behind their lane opponent, in a Solo/Duo or Flex game of 20+ minutes: `-# ⚠️ Teammate alert · Bot Jhin · 2/14/2 · −10,017g vs lane`. Tracked players are never named. A 90-day replay gave 7 of 636 games (about once every two weeks)
+  - rare inter alert at the bottom of a ranked card, once per team, for an untracked teammate with 10+ deaths (at least 3 per 10 minutes), KDA 0.5 or lower, and at least 4,000 gold (2,500 for supports) and 35% behind their lane opponent, in a Solo/Duo or Flex game of 20+ minutes: `-# ⚠️ Inter alert · Bot Jhin · 2/14/2 · −10,017g vs lane`. Tracked players are never named. A 90-day replay gave 7 of 636 games (about once every two weeks)
   - Solo/Duo and Flex lines show rank and LP change, after the player line, e.g. `Gold II · 40LP → **22LP (-18)**` (resulting LP and change in bold):
     - no extra Riot requests: the rank worker's existing poll supplies the before/after rank
     - if the rank worker sees the game first, LP is in the recap when it posts; otherwise the recap is edited when the next rank poll sees it (usually within `DAILY_REFRESH_SECONDS`)

@@ -241,12 +241,12 @@ Recaps of ranked games check for new group records and personal bests before pos
 
 Pentakills come from the `penta_kills` column, added with `STATS_VERSION` 2. The first stats pass after that deploy rebuilds every row (140 s in production on 2026-10-27); until it finishes, the pentakill line is missing from `!records`. Kills in a row come from `killing_spree` (`STATS_VERSION` 4, 2026-10-29) and are missing from `!records` until that rebuild finishes. The enemy jungle minions and buffs stolen records (in "Farm and objectives") come from `enemy_jungle_camps` and `buffs_stolen` (`STATS_VERSION` 5) the same way, and pink wards from `control_wards_placed` (`STATS_VERSION` 7, 2026-10-31): until that rebuild finishes, the pink wards record and Wrapped's pink-ward awards are missing. Objective damage comes from `objective_damage` (`STATS_VERSION` 8, 2026-11-01) and is missing from `!records` until that rebuild finishes.
 
-## Teammate Alerts
+## Inter Alerts
 
-A ranked recap card gets one `⚠️ Teammate alert` line per team at the bottom when an untracked teammate had 10+ deaths (at least 3 per 10 minutes), KDA 0.5 or lower, and at least 4,000 gold (2,500 for supports) and 35% behind their lane opponent, in a Solo/Duo or Flex game of 20+ minutes.
+A ranked recap card gets one `⚠️ Inter alert` line per team at the bottom when an untracked teammate had 10+ deaths (at least 3 per 10 minutes), KDA 0.5 or lower, and at least 4,000 gold (2,500 for supports) and 35% behind their lane opponent, in a Solo/Duo or Flex game of 20+ minutes.
 
-- Each alert logs `[recap] Teammate alert for <match id>: <ROLE> <champion> -<gold>g.`
-- If any tracked player's PUUID didn't resolve that cycle, alerts are skipped for the cycle: `[recap] Skipping teammate alerts this cycle: <n> tracked player(s) unresolved.` The recap still posts.
+- Each alert logs `[recap] Inter alert for <match id>: <ROLE> <champion> -<gold>g.`
+- If any tracked player's PUUID didn't resolve that cycle, alerts are skipped for the cycle: `[recap] Skipping inter alerts this cycle: <n> tracked player(s) unresolved.` The recap still posts.
 - A replay of the 90 days to 2026-12-07 gave 7 alerts in 636 tracked ranked games, all on losses. The rules are constants at the top of `src/teammate_alert.py`.
 
 ## Weekly Title Belts

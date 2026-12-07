@@ -1,4 +1,4 @@
-"""Teammate alert: a rare recap line for an untracked teammate who had a very bad ranked game.
+"""Inter alert: a rare recap line for an untracked teammate who had a very bad ranked game.
 
 Pure logic on the match payload the recap worker already fetched (no extra Riot requests).
 The thresholds were tuned by replaying 90 days of tracked ranked games (2026-12-07):
@@ -97,8 +97,8 @@ def find_teammate_alerts(match_info, tracked_puuids):
 
 
 def format_teammate_alert(alert):
-    """`-# ⚠️ Teammate alert · Bot Jhin · 2/14/2 · −10,017g vs lane`"""
+    """`-# ⚠️ Inter alert · Bot Jhin · 2/14/2 · −10,017g vs lane`"""
     role = format_recap_role({"teamPosition": alert.role})
     champion = discord.utils.escape_markdown(champion_display_name(alert.champion))
     kda = f"{alert.kills}/{alert.deaths}/{alert.assists}"
-    return f"-# ⚠️ Teammate alert · {role} {champion} · {kda} · −{alert.gold_behind:,}g vs lane"
+    return f"-# ⚠️ Inter alert · {role} {champion} · {kda} · −{alert.gold_behind:,}g vs lane"

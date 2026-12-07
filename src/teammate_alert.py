@@ -2,7 +2,8 @@
 
 Pure logic on the match payload the recap worker already fetched (no extra Riot requests).
 The thresholds were tuned by replaying 90 days of tracked ranked games (2026-12-07):
-they fired in 7 of 636 games, about once every two weeks, all of them losses. These are
+they fired in 8 of 639 games, about once every two weeks, all of them losses. Supports
+only need MIN_SUPPORT_GOLD_BEHIND, without the share rule (2026-12-07). These are
 end-of-game numbers, not proof of why a lane went wrong.
 """
 
@@ -52,8 +53,11 @@ def _gold_behind(player, opponent, seconds):
     if (kills + assists) / deaths > MAX_KDA:
         return None
     behind = enemy_gold - gold
-    minimum = MIN_SUPPORT_GOLD_BEHIND if player.get("teamPosition") == "UTILITY" else MIN_GOLD_BEHIND
-    if behind < minimum or behind < MIN_GOLD_BEHIND_SHARE * enemy_gold:
+    if player.get("teamPosition") == "UTILITY":
+        # Supports earn little gold, so the share would almost always ask for more than
+        # MIN_SUPPORT_GOLD_BEHIND; the death and KDA rules already keep support alerts rare.
+        return behind if behind >= MIN_SUPPORT_GOLD_BEHIND else None
+    if behind < MIN_GOLD_BEHIND or behind < MIN_GOLD_BEHIND_SHARE * enemy_gold:
         return None
     return behind
 

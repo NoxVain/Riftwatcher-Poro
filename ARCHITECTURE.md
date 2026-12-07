@@ -76,11 +76,11 @@ These are the priorities behind most decisions in this repo. New changes should 
 - `src/esports_logic.py`
   - pure event parsing, snapshot diffing, and message formatting
 - `src/discord_patch_worker.py`
-  - patch-notes cycle: silent first baseline, new-article detection, posting, seen-state persistence
+  - patch-notes cycle: silent first baseline, new-article detection, posting with the highlights image (text fallback), seen-state persistence
 - `src/patch_notes_api.py`
-  - leagueoflegends.com client: patch-notes tag page (article list) and article page (best-effort change list)
+  - leagueoflegends.com client: patch-notes tag page (article list) and article page (best-effort highlights image)
 - `src/patch_notes_logic.py`
-  - pure parsing of the embedded Next.js page data (`__NEXT_DATA__`) and article `<h2>`/`<h3 class="change-title">` structure, message formatting, seen-state and scheduling helpers
+  - pure parsing of the embedded Next.js page data (`__NEXT_DATA__`) and the Patch Highlights image under the article's `<h2>`, message formatting, seen-state and scheduling helpers
 - `src/runtime/`
   - shared runtime worker loops (`workers.py`), message-store helpers (`message_store.py`), alerts and the stall watchdog (`alerts.py`), returning freed memory to the OS (`memory.py`), and stack dumps for stall alerts (`diagnostics.py`)
 - `src/db/`

@@ -128,9 +128,9 @@ Start with:
   - rank down: flame message
   - first-seen unranked -> ranked transitions are baseline only (no alert)
 - Patch notes post in `EVENTS_CHANNEL_ID` when Riot publishes a new League patch (on by default):
-  - title, publish date (shown in each reader's locale), Riot's short blurb, and the article link
-  - names of changed champions and items, plus other sections in the patch (e.g. ARAM: Mayhem, Arena)
-  - falls back to title/blurb/link if the article body can't be read
+  - title, publish date (shown in each reader's locale), Riot's short blurb, the article link, and Riot's Patch Highlights image from the article
+  - the link preview is turned off when the image is attached, so the post shows one image
+  - without an image (the article can't be read, has none, or Discord rejects it) the post is text with the link preview
   - data source: the leagueoflegends.com patch-notes page (Riot has no official patch-notes API)
   - first check is a silent baseline, so the current patch isn't posted on deploy; mid-patch updates aren't re-posted
 - Daily performance badges are computed from ranked matches only.

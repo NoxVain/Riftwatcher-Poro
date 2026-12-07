@@ -133,13 +133,13 @@ Expected behavior (enabled unless `PATCH_NOTES_ENABLED=false`):
 - First check baselines silently: log `[patch] Baselined N patch articles without posting`. The current patch is never posted on first deploy.
 - Checks every `PATCH_NOTES_POLL_SECONDS` (default `21600` = 6h, minimum `3600`); failed checks retry after `min(poll, 3600)` seconds. Riot publishes notes about every 2 weeks (Tuesdays ~18:00 UTC), so a post normally lands the same day.
 - The last check time is persisted (`patch_notes_last_checked_at`), so restarts and redeploys resume the schedule instead of fetching again.
-- Each new article is posted once in `EVENTS_CHANNEL_ID` (title, date, blurb, changed champions/items, link). Posted articles are tracked in `patch_notes_seen`. Articles older than 7 days are never posted (e.g. after long downtime).
+- Each new article is posted once in `EVENTS_CHANNEL_ID` (title, date, blurb, link and Riot's Patch Highlights image; log `[patch] Posted <title> (highlights image: yes|no)`). Posted articles are tracked in `patch_notes_seen`. Articles older than 7 days are never posted (e.g. after long downtime).
 - Mid-patch updates to an already-posted article are not re-posted.
 
 If posts stop or look wrong:
 1. Check `!health` for the `patch` worker error count; the stall watchdog alerts in `EVENTS_CHANNEL_ID` after 4 missed polls (24h by default).
 2. Logs with `PatchNotesParseError` (`no __NEXT_DATA__ payload` / `contained no patch articles`) mean leagueoflegends.com changed its page structure; `src/patch_notes_logic.py` needs updating.
-3. A post without the champion/item lines (log `[patch] Could not read article sections`) means the article page couldn't be read; the post still includes the link.
+3. A post without the image went out as text with the link preview. `[patch] Could not read article` means the article page couldn't be read; `[patch] Discord rejected the highlights image (HTTP n)` means Discord refused the image. With neither line, the article had no image under Patch Highlights (check whether Riot changed the article layout). A rate limit or Discord server error on the image post is raised instead, and the next check posts the article.
 4. To re-post the latest patch, remove its id/URL from the `patch_notes_seen` JSON in `bot_state` and delete `patch_notes_last_checked_at` (the next check then runs right after restart). Deleting `patch_notes_seen` entirely re-baselines silently instead.
 
 ## Daily Scoreboard Duplicate Message Guard

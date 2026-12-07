@@ -40,23 +40,17 @@ def make_listing_html(items):
     )
 
 
-ARTICLE_HTML = """
+HIGHLIGHTS_IMAGE = "https://cmsassets.rgpub.io/news_live/overview-1920x1080.png"
+ARTICLE_HTML = f"""
 <html><body>
 <h1>League of Legends Patch 26.21 Notes</h1>
-<h2>Mid-Patch Updates</h2>
-<h2>Patch Highlights</h2>
-<h2>Champions</h2>
-<h3 class="change-title">Azir</h3>
-<h3 class="change-title"><a href="#">Nunu &amp; Willump</a></h3>
-<h3 class="change-title">Azir</h3>
-<h3 class="something-else">Not a change</h3>
-<h2>Items</h2>
-<h3 class="change-title">Hubris</h3>
-<h2>ARAM: Mayhem</h2>
-<h2>Bugfixes &amp; QoL Changes</h2>
-<h2>Upcoming Skins &amp; Chromas</h2>
-<h2>Related Articles</h2>
-<script>var x = "<h2>Hidden</h2>";</script>
+<header><h2 id="patch-mid-patch-updates">Mid-Patch Updates</h2></header>
+<p><img src="https://cdn.example/hotfix.png"></p>
+<header><h2 id="patch-patch-highlights">Patch Highlights</h2></header>
+<div><p><a class="skins cboxElement" href="{HIGHLIGHTS_IMAGE}"><span><img src="https://cmsassets.rgpub.io/thumb.png"></span></a></p>
+<p>New skins will be available soon.</p><img src="https://cdn.example/second.png"></div>
+<header><h2>Champions</h2></header>
+<h3 class="change-title">Azir</h3><img src="https://cdn.example/azir.png">
 </body></html>
 """
 
@@ -101,15 +95,29 @@ def test_parse_listing_without_patch_articles_raises():
         logic.parse_patch_listing(make_listing_html([make_item("Cosplay", "cosplay", "2026-10-21T18:00:00Z")]))
 
 
-def test_parse_article_sections_skips_boilerplate_and_dedupes():
-    sections = logic.parse_patch_article_sections(ARTICLE_HTML)
+def test_highlights_image_prefers_the_linked_full_size_file():
+    assert logic.parse_patch_highlights_image(ARTICLE_HTML, base_url=BASE) == HIGHLIGHTS_IMAGE
 
-    assert sections == [
-        ("Champions", ["Azir", "Nunu & Willump"]),
-        ("Items", ["Hubris"]),
-        ("ARAM: Mayhem", []),
-        ("Bugfixes & QoL Changes", []),
-    ]
+
+def test_highlights_image_falls_back_to_the_image_source():
+    html = (
+        '<h2>Patch Highlights</h2><a href="/en-us/skins/"><img data-src="/img/lazy.jpg" src="/img/blank.gif"></a>'
+        '<h2>Champions</h2>'
+    )
+    assert logic.parse_patch_highlights_image(html, base_url=BASE) == f"{BASE}/img/lazy.jpg"
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "",
+        '<h2>Champions</h2><img src="https://cdn.example/azir.png">',
+        '<h2>Patch Highlights</h2><p>No image this time.</p><h2>Items</h2><img src="https://cdn.example/item.png">',
+        '<h2>Patch Highlights</h2><img src="http://insecure.example/overview.png">',
+    ],
+)
+def test_highlights_image_is_none_without_a_usable_image(html):
+    assert logic.parse_patch_highlights_image(html, base_url=BASE) is None
 
 
 def test_format_patch_post_full():
@@ -119,44 +127,32 @@ def test_format_patch_post_full():
         "description": "True Damage has arrived with style!",
         "published_at": 1792519200,
     }
-    sections = [("Champions", ["Azir", "Caitlyn"]), ("Items", ["Hubris"]), ("Arena", []), ("Classic", [])]
 
-    [message] = logic.format_patch_post(article, sections)
-
-    assert message.splitlines() == [
+    assert logic.format_patch_post(article).splitlines() == [
         "\U0001F4DC **League of Legends Patch 26.21 Notes**",
         "\U0001F5D3\uFE0F Published <t:1792519200:D>",
         "> True Damage has arrived with style!",
         "",
-        "\U0001F9D9 **Champions (2):** Azir, Caitlyn",
-        "\U0001F6E1\uFE0F **Items (1):** Hubris",
-        "\U0001F9E9 **Also in this patch:** Arena, Classic",
-        "",
         f"\U0001F517 {BASE}/en-us/news/game-updates/patch-26-21-notes/",
     ]
+    assert logic.format_patch_post(article, link_preview=False).endswith(
+        f"\U0001F517 <{BASE}/en-us/news/game-updates/patch-26-21-notes/>"
+    )
 
 
-def test_format_patch_post_fallback_without_sections():
+def test_format_patch_post_without_date_or_blurb():
     article = {"title": "Patch 26.22 Notes", "url": "https://x/", "description": "", "published_at": 0}
 
-    [message] = logic.format_patch_post(article, [])
-
-    assert message == "\U0001F4DC **Patch 26.22 Notes**\n\n\U0001F517 https://x/"
+    assert logic.format_patch_post(article) == "\U0001F4DC **Patch 26.22 Notes**\n\n\U0001F517 https://x/"
 
 
-def test_format_patch_post_caps_names_and_splits_long_posts():
+def test_format_patch_post_shortens_long_blurbs():
     article = {"title": "Patch", "url": "https://x/", "description": "d" * 500, "published_at": 1}
-    names = [f"Champion{i:03d}LongName" for i in range(60)]
-    sections = [(f"Section {n}", names) for n in range(4)]
 
-    messages = logic.format_patch_post(article, sections)
+    message = logic.format_patch_post(article)
 
-    assert len(messages) > 1
-    assert all(len(message) <= logic.DISCORD_MESSAGE_LIMIT for message in messages)
-    joined = "\n".join(messages)
-    assert "+20 more" in joined
-    assert "d" * 297 + "..." in joined
-    assert joined.endswith("https://x/")
+    assert "> " + "d" * 297 + "...\n" in message
+    assert len(message) <= logic.DISCORD_MESSAGE_LIMIT
 
 
 def test_seen_state_round_trip_and_trim():

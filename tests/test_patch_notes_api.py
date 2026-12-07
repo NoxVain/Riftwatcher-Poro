@@ -5,7 +5,7 @@ import pytest
 from src import patch_notes_api
 from src.patch_notes_api import PatchNotesClient
 from src.patch_notes_logic import PatchNotesParseError
-from tests.test_patch_notes_logic import ARTICLE_HTML, make_item, make_listing_html
+from tests.test_patch_notes_logic import ARTICLE_HTML, HIGHLIGHTS_IMAGE, make_item, make_listing_html
 
 
 class FakeResponse:
@@ -55,15 +55,17 @@ def test_fetch_articles_raises_on_redesigned_page(monkeypatch):
         asyncio.run(make_client().fetch_articles())
 
 
-def test_fetch_article_sections_parses_article(monkeypatch):
+def test_fetch_highlights_image_parses_article(monkeypatch):
     monkeypatch.setattr(patch_notes_api.requests, "get", lambda *a, **k: FakeResponse(200, ARTICLE_HTML))
-    sections = asyncio.run(make_client().fetch_article_sections("https://x/"))
-    assert sections[0] == ("Champions", ["Azir", "Nunu & Willump"])
+    assert asyncio.run(make_client().fetch_highlights_image("https://x/")) == HIGHLIGHTS_IMAGE
 
 
-def test_fetch_article_sections_returns_empty_on_failure(monkeypatch):
+def test_fetch_highlights_image_returns_none_on_failure(monkeypatch):
     def boom(*_a, **_k):
         raise patch_notes_api.requests.ConnectionError("offline")
 
+    logs = []
     monkeypatch.setattr(patch_notes_api.requests, "get", boom)
-    assert asyncio.run(make_client().fetch_article_sections("https://x/")) == []
+    client = PatchNotesClient(locale="en-us", log=logs.append)
+    assert asyncio.run(client.fetch_highlights_image("https://x/")) is None
+    assert logs == ["[patch] Could not read article https://x/: ConnectionError: offline"]

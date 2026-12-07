@@ -48,6 +48,7 @@ from src.recap_lp import (
 )
 from src.records import RECORD_QUEUE_IDS, detect_record_breaks, format_record_break, load_record_book
 from src.report_logic import derive_primary_role, get_match_duration_seconds, get_match_end_unix_seconds, get_mode_bucket, is_remake_match
+from src.teammate_alert import find_teammate_alerts, format_teammate_alert
 
 
 async def _attach_stored_lp(
@@ -445,6 +446,12 @@ async def process_recap_cycle(
         return
 
     puuid_to_riot_id = {puuid: riot_id for riot_id, puuid in puuid_by_riot_id.items()}
+    # A tracked player whose PUUID didn't resolve this cycle would look like a random
+    # teammate, so teammate alerts wait for a cycle where every PUUID resolved.
+    unresolved_players = len(set(friends) - set(puuid_by_riot_id))
+    if unresolved_players:
+        log(f"[recap] Skipping teammate alerts this cycle: {unresolved_players} tracked player(s) unresolved.")
+    alert_lines_by_match = {}
     match_entries = []
     # (end_ts, match_id, stats rows with riot_id) for ranked games: checked for group records.
     record_matches = []
@@ -476,6 +483,14 @@ async def process_recap_cycle(
             continue
         duration_seconds = get_match_duration_seconds(match_info)
         match_entries.append((end_ts, match_id, queue_id, duration_seconds, tracked_participants))
+        alerts = [] if unresolved_players else find_teammate_alerts(match_info, set(puuid_to_riot_id))
+        if alerts:
+            alert_lines_by_match[match_id] = [format_teammate_alert(alert) for alert in alerts]
+            log(
+                f"[recap] Teammate alert for {match_id}: "
+                + ", ".join(f"{alert.role} {alert.champion} -{alert.gold_behind}g" for alert in alerts)
+                + "."
+            )
         if queue_id in RECORD_QUEUE_IDS and db_iter_record_rows is not None:
             stats_rows = extract_player_match_rows(match_info, set(puuid_to_riot_id))
             for row in stats_rows:
@@ -561,6 +576,9 @@ async def process_recap_cycle(
             # _attach_stored_lp queued this player if LP will be edited in later.
             pending = lp_waiting[-1]["pending"] if len(lp_waiting) > waiting_before else None
             card_players.append(CardPlayer(riot_id, player_line, pending))
+        # Teammate alerts go once per team at the bottom of the card, never under each duo partner.
+        if match_id in alert_lines_by_match and card_players:
+            card_players[-1].text += "\n\n" + "\n".join(alert_lines_by_match[match_id])
         card_matches.append(
             CardMatch(
                 header=header,

@@ -1381,20 +1381,20 @@ def _duo_game_with_a_feeder(*, unresolved=False):
     return channel, logs
 
 
-TEAMMATE_ALERT_LINE = "-# ⚠️ Teammate alert · Bot Jhin · 2/14/2 · −10,017g vs lane"
+INTER_ALERT_LINE = "-# ⚠️ Inter alert · Bot Jhin · 2/14/2 · −10,017g vs lane"
 
 
 def test_teammate_alert_goes_once_at_the_bottom_of_the_card():
     channel, logs = _duo_game_with_a_feeder()
 
     [message] = channel.messages
-    assert message["content"].count("Teammate alert") == 1
-    assert message["content"].rstrip().endswith(TEAMMATE_ALERT_LINE)
-    assert "[recap] Teammate alert for NA1_2: BOTTOM Jhin -10017g." in logs
+    assert message["content"].count("Inter alert") == 1
+    assert message["content"].rstrip().endswith(INTER_ALERT_LINE)
+    assert "[recap] Inter alert for NA1_2: BOTTOM Jhin -10017g." in logs
 
 
 def test_teammate_alert_waits_while_a_tracked_player_is_unresolved():
     channel, logs = _duo_game_with_a_feeder(unresolved=True)
 
-    assert "Teammate alert" not in channel.messages[0]["content"]
-    assert "[recap] Skipping teammate alerts this cycle: 1 tracked player(s) unresolved." in logs
+    assert "Inter alert" not in channel.messages[0]["content"]
+    assert "[recap] Skipping inter alerts this cycle: 1 tracked player(s) unresolved." in logs

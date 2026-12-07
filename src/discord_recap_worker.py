@@ -447,10 +447,10 @@ async def process_recap_cycle(
 
     puuid_to_riot_id = {puuid: riot_id for riot_id, puuid in puuid_by_riot_id.items()}
     # A tracked player whose PUUID didn't resolve this cycle would look like a random
-    # teammate, so teammate alerts wait for a cycle where every PUUID resolved.
+    # teammate, so inter alerts wait for a cycle where every PUUID resolved.
     unresolved_players = len(set(friends) - set(puuid_by_riot_id))
     if unresolved_players:
-        log(f"[recap] Skipping teammate alerts this cycle: {unresolved_players} tracked player(s) unresolved.")
+        log(f"[recap] Skipping inter alerts this cycle: {unresolved_players} tracked player(s) unresolved.")
     alert_lines_by_match = {}
     match_entries = []
     # (end_ts, match_id, stats rows with riot_id) for ranked games: checked for group records.
@@ -487,7 +487,7 @@ async def process_recap_cycle(
         if alerts:
             alert_lines_by_match[match_id] = [format_teammate_alert(alert) for alert in alerts]
             log(
-                f"[recap] Teammate alert for {match_id}: "
+                f"[recap] Inter alert for {match_id}: "
                 + ", ".join(f"{alert.role} {alert.champion} -{alert.gold_behind}g" for alert in alerts)
                 + "."
             )
@@ -576,7 +576,7 @@ async def process_recap_cycle(
             # _attach_stored_lp queued this player if LP will be edited in later.
             pending = lp_waiting[-1]["pending"] if len(lp_waiting) > waiting_before else None
             card_players.append(CardPlayer(riot_id, player_line, pending))
-        # Teammate alerts go once per team at the bottom of the card, never under each duo partner.
+        # Inter alerts go once per team at the bottom of the card, never under each duo partner.
         if match_id in alert_lines_by_match and card_players:
             card_players[-1].text += "\n\n" + "\n".join(alert_lines_by_match[match_id])
         card_matches.append(

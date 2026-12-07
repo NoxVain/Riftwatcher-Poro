@@ -41,7 +41,7 @@ def test_flags_the_teammate_far_behind_their_lane():
 def test_formats_the_line():
     line = format_teammate_alert(TeammateAlert("BOTTOM", "Belveth", 2, 14, 2, 10017))
 
-    assert line == "-# ⚠️ Teammate alert · Bot Bel'Veth · 2/14/2 · −10,017g vs lane"
+    assert line == "-# ⚠️ Inter alert · Bot Bel'Veth · 2/14/2 · −10,017g vs lane"
 
 
 def test_one_alert_per_team_names_the_worst_lane():

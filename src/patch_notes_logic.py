@@ -1,8 +1,8 @@
 """Pure helpers for League patch-notes announcements.
 
 Riot has no official patch-notes API. The leagueoflegends.com patch-notes tag page embeds its
-article list as Next.js page data (`__NEXT_DATA__`), and each article's HTML has one `<h2>` per
-section with `<h3 class="change-title">` entries (champion/item names). Everything here is
+article list as Next.js page data (`__NEXT_DATA__`), and each article's HTML opens with a
+"Patch Highlights" `<h2>` section holding Riot's overview image. Everything here is
 network-free so it can be unit tested against small HTML samples.
 """
 
@@ -11,31 +11,15 @@ import re
 from datetime import datetime
 from html import unescape
 from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit
 
 from src.constants import DISCORD_MESSAGE_LIMIT
 
 LEAGUE_SITE_BASE_URL = "https://www.leagueoflegends.com"
 DESCRIPTION_MAX_CHARS = 300
-MAX_NAMES_PER_SECTION = 40
 SEEN_STATE_MAX_ENTRIES = 50
-
-# Sections that appear in (nearly) every article and say nothing about balance changes.
-BOILERPLATE_SECTIONS = frozenset(
-    {
-        "mid-patch updates",
-        "patch highlights",
-        "replay download limits",
-        "mythic shop update",
-        "minimum system requirements",
-        "upcoming skins & chromas",
-        "related articles",
-    }
-)
-SECTION_EMOJIS = {
-    "champions": "\U0001F9D9",  # mage
-    "items": "\U0001F6E1\uFE0F",  # shield
-}
-DEFAULT_SECTION_EMOJI = "\U0001F527"  # wrench
+HIGHLIGHTS_SECTION_TITLE = "patch highlights"
+_IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 
 _NEXT_DATA_RE = re.compile(
     r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>',
@@ -129,107 +113,82 @@ def parse_patch_listing(html, *, base_url=LEAGUE_SITE_BASE_URL):
     return sorted(articles.values(), key=lambda article: article["published_at"], reverse=True)
 
 
-class _ArticleSectionParser(HTMLParser):
-    """Collect `<h2>` section titles and the `<h3 class="change-title">` entries under them."""
+def _https_url(value, base_url):
+    try:
+        url = urljoin(f"{base_url}/", str(value or "").strip())
+        parsed = urlsplit(url)
+    except ValueError:
+        return None
+    return url if value and parsed.scheme == "https" and parsed.netloc else None
 
-    def __init__(self):
+
+class _HighlightsImageParser(HTMLParser):
+    """Find the first image under the "Patch Highlights" `<h2>`.
+
+    Riot wraps the displayed image in a link to the full-size file; that link is preferred
+    when it points at an image, otherwise the image's own source is used.
+    """
+
+    def __init__(self, base_url):
         super().__init__(convert_charrefs=True)
-        self.sections = []
-        self._capture = None  # "section" | "entry" | None
-        self._buffer = []
+        self.base_url = base_url
+        self.image_url = None
+        self._in_highlights = False
+        self._heading = None
+        self._links = []
 
     def handle_starttag(self, tag, attrs):
+        if self.image_url:
+            return
+        attrs = dict(attrs)
         if tag == "h2":
-            self._capture, self._buffer = "section", []
-        elif tag == "h3":
-            classes = (dict(attrs).get("class") or "").split()
-            if "change-title" in classes and self.sections:
-                self._capture, self._buffer = "entry", []
+            self._heading, self._in_highlights = [], False
+        elif tag == "a":
+            self._links.append(attrs.get("href"))
+        elif tag == "img" and self._in_highlights:
+            linked = _https_url(self._links[-1] if self._links else None, self.base_url)
+            if linked and not urlsplit(linked).path.lower().endswith(_IMAGE_EXTENSIONS):
+                linked = None
+            self.image_url = linked or _https_url(attrs.get("data-src") or attrs.get("src"), self.base_url)
 
     def handle_endtag(self, tag):
-        if self._capture == "section" and tag == "h2":
-            title = _WHITESPACE_RE.sub(" ", "".join(self._buffer)).strip()
-            if title:
-                self.sections.append((title, []))
-            self._capture = None
-        elif self._capture == "entry" and tag == "h3":
-            name = _WHITESPACE_RE.sub(" ", "".join(self._buffer)).strip()
-            if name and name not in self.sections[-1][1]:
-                self.sections[-1][1].append(name)
-            self._capture = None
+        if tag == "h2" and self._heading is not None:
+            self._in_highlights = _clean_text("".join(self._heading)).casefold() == HIGHLIGHTS_SECTION_TITLE
+            self._heading = None
+        elif tag == "a" and self._links:
+            self._links.pop()
 
     def handle_data(self, data):
-        if self._capture is not None:
-            self._buffer.append(data)
+        if self._heading is not None:
+            self._heading.append(data)
 
 
-def parse_patch_article_sections(html):
-    """Return [(section_title, [entry names])] in article order, without boilerplate sections."""
-    parser = _ArticleSectionParser()
+def parse_patch_highlights_image(html, *, base_url=LEAGUE_SITE_BASE_URL):
+    """Return the absolute https URL of the article's Patch Highlights image, or None."""
+    parser = _HighlightsImageParser(base_url)
     parser.feed(html or "")
     parser.close()
-    return [
-        (title, entries)
-        for title, entries in parser.sections
-        if title.casefold() not in BOILERPLATE_SECTIONS
-    ]
+    return parser.image_url
 
 
-def _format_names(names):
-    shown = names[:MAX_NAMES_PER_SECTION]
-    text = ", ".join(shown)
-    hidden = len(names) - len(shown)
-    if hidden > 0:
-        text += f", +{hidden} more"
-    return text
+def format_patch_post(article, *, link_preview=True):
+    """Render the Discord message for one patch article: title, date, blurb and link.
 
-
-def _pack_lines(lines, max_len=DISCORD_MESSAGE_LIMIT):
-    messages = []
-    current = ""
-    for line in lines:
-        line = line[:max_len]
-        candidate = f"{current}\n{line}" if current else line
-        if len(candidate) <= max_len:
-            current = candidate
-            continue
-        if current.strip():
-            messages.append(current)
-        current = line
-    if current.strip():
-        messages.append(current)
-    return messages
-
-
-def format_patch_post(article, sections=None):
-    """Render the Discord message(s) for one patch article.
-
-    `sections` is the parsed article body; None/empty means the article could not be read, in
-    which case the post falls back to title, date, blurb and link.
+    With `link_preview=False` the link is wrapped in `<>` so Discord doesn't unfurl it; the
+    worker does that when it attaches the highlights image, so the post shows one image.
     """
     lines = [f"\U0001F4DC **{article['title']}**"]
     published_at = article.get("published_at")
     if published_at:
-        lines.append(f"\U0001F5D3\uFE0F Published <t:{int(published_at)}:D>")
+        lines.append(f"\U0001F5D3️ Published <t:{int(published_at)}:D>")
     description = article.get("description") or ""
     if description:
         if len(description) > DESCRIPTION_MAX_CHARS:
             description = description[: DESCRIPTION_MAX_CHARS - 3].rstrip() + "..."
         lines.append(f"> {description}")
-
-    named = [(title, entries) for title, entries in (sections or []) if entries]
-    unnamed = [title for title, entries in (sections or []) if not entries]
-    if named or unnamed:
-        lines.append("")
-    for title, entries in named:
-        emoji = SECTION_EMOJIS.get(title.casefold(), DEFAULT_SECTION_EMOJI)
-        lines.append(f"{emoji} **{title} ({len(entries)}):** {_format_names(entries)}")
-    if unnamed:
-        lines.append(f"\U0001F9E9 **Also in this patch:** {', '.join(unnamed)}")
-
-    lines.append("")
-    lines.append(f"\U0001F517 {article['url']}")
-    return _pack_lines(lines)
+    link = article["url"] if link_preview else f"<{article['url']}>"
+    lines.extend(("", f"\U0001F517 {link}"))
+    return "\n".join(lines)[:DISCORD_MESSAGE_LIMIT]
 
 
 def load_seen_state(raw_value):

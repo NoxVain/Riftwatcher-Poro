@@ -1,6 +1,7 @@
 import asyncio
 import json
 
+import discord
 import pytest
 
 from src import discord_patch_worker as worker
@@ -20,32 +21,45 @@ def article(n, age_seconds):
     }
 
 
+IMAGE = "https://cdn.example/overview.png"
+
+
 class FakePatchClient:
-    def __init__(self, articles=None, sections=None, error=None):
+    def __init__(self, articles=None, image=IMAGE, error=None):
         self.articles = articles or []
-        self.sections = sections if sections is not None else [("Champions", ["Azir"])]
+        self.image = image
         self.error = error
-        self.section_requests = []
+        self.article_requests = []
 
     async def fetch_articles(self):
         if self.error:
             raise self.error
         return list(self.articles)
 
-    async def fetch_article_sections(self, url):
-        self.section_requests.append(url)
-        return self.sections
+    async def fetch_highlights_image(self, url):
+        self.article_requests.append(url)
+        return self.image
+
+
+def http_error(status):
+    response = type("Response", (), {"status": status, "reason": "Refused"})()
+    return discord.HTTPException(response, "refused")
 
 
 class FakeChannel:
-    def __init__(self, fail=False):
+    def __init__(self, fail=False, reject_image=None):
         self.sent = []
+        self.embeds = []
         self.fail = fail
+        self.reject_image = reject_image
 
-    async def send(self, content):
+    async def send(self, content, *, embed=None):
         if self.fail:
             raise RuntimeError("discord down")
+        if embed is not None and self.reject_image:
+            raise http_error(self.reject_image)
         self.sent.append(content)
+        self.embeds.append(embed)
 
 
 def make_state(initial=None):
@@ -60,9 +74,8 @@ def run_cycle(client, channel, state_get, state_set, **kwargs):
             channel=channel,
             db_get_state=state_get,
             db_set_state=state_set,
-            log=lambda _msg: None,
             now_unix=NOW,
-            **kwargs,
+            **{"log": lambda _msg: None, **kwargs},
         )
     )
 
@@ -80,22 +93,25 @@ def test_first_cycle_baselines_without_posting():
 
     assert posted == 0
     assert channel.sent == []
-    assert client.section_requests == []
+    assert client.article_requests == []
     assert "patchNote.21" in seen_keys(state) and "patchNote.20" in seen_keys(state)
     assert state[worker.PATCH_NOTES_LAST_CHECKED_STATE_KEY] == str(NOW)
 
 
-def test_new_article_is_posted_once():
+def test_new_article_is_posted_once_with_its_highlights_image():
     state, get, put = make_state({worker.PATCH_NOTES_SEEN_STATE_KEY: json.dumps({"keys": ["patchNote.21"]})})
     client = FakePatchClient([article(22, 3600), article(21, 14 * DAY)])
     channel = FakeChannel()
+    logs = []
 
-    assert run_cycle(client, channel, get, put) == 1
+    assert run_cycle(client, channel, get, put, log=logs.append) == 1
     assert len(channel.sent) == 1
     assert "**Patch 26.22 Notes**" in channel.sent[0]
-    assert "**Champions (1):** Azir" in channel.sent[0]
-    assert client.section_requests == ["https://lol/patch-22/"]
+    assert channel.sent[0].endswith("<https://lol/patch-22/>")
+    assert channel.embeds[0].image.url == IMAGE
+    assert client.article_requests == ["https://lol/patch-22/"]
     assert "patchNote.22" in seen_keys(state)
+    assert "[patch] Posted Patch 26.22 Notes (highlights image: yes)." in logs
 
     assert run_cycle(client, channel, get, put) == 0
     assert len(channel.sent) == 1
@@ -110,14 +126,39 @@ def test_old_unseen_article_is_not_posted():
     assert channel.sent == []
 
 
-def test_article_fetch_failure_still_posts_fallback():
+def test_article_without_image_posts_text_with_link_preview():
     state, get, put = make_state({worker.PATCH_NOTES_SEEN_STATE_KEY: json.dumps({"keys": []})})
-    client = FakePatchClient([article(22, 60)], sections=[])
     channel = FakeChannel()
+    logs = []
 
-    assert run_cycle(client, channel, get, put) == 1
-    assert "Champions" not in channel.sent[0]
-    assert channel.sent[0].endswith("https://lol/patch-22/")
+    assert run_cycle(FakePatchClient([article(22, 60)], image=None), channel, get, put, log=logs.append) == 1
+    assert channel.embeds == [None]
+    assert channel.sent[0].endswith(" https://lol/patch-22/")
+    assert "[patch] Posted Patch 26.22 Notes (highlights image: no)." in logs
+
+
+@pytest.mark.parametrize("status", [400, 403])
+def test_rejected_image_falls_back_to_text_and_marks_seen(status):
+    state, get, put = make_state({worker.PATCH_NOTES_SEEN_STATE_KEY: json.dumps({"keys": []})})
+    channel = FakeChannel(reject_image=status)
+    logs = []
+
+    assert run_cycle(FakePatchClient([article(22, 60)]), channel, get, put, log=logs.append) == 1
+    assert channel.embeds == [None]
+    assert channel.sent[0].endswith(" https://lol/patch-22/")
+    assert "patchNote.22" in seen_keys(state)
+    assert any(f"rejected the highlights image (HTTP {status})" in line for line in logs)
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_rate_limit_or_server_error_on_image_raises_and_does_not_mark_seen(status):
+    state, get, put = make_state({worker.PATCH_NOTES_SEEN_STATE_KEY: json.dumps({"keys": []})})
+    channel = FakeChannel(reject_image=status)
+
+    with pytest.raises(discord.HTTPException):
+        run_cycle(FakePatchClient([article(22, 60)]), channel, get, put)
+    assert channel.sent == []
+    assert seen_keys(state) == []
 
 
 def test_listing_failure_raises_and_keeps_state():

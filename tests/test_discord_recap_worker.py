@@ -1327,3 +1327,74 @@ def test_recap_card_is_unchanged_when_no_record_is_broken_or_the_check_fails():
         assert after["content"] == before["content"]
         assert _card_shape(after["view"]) == _card_shape(before["view"])
         assert after["view"].children[0].accent_colour == before["view"].children[0].accent_colour
+
+
+def _duo_game_with_a_feeder(*, unresolved=False):
+    """Alpha (mid) and Bravo (support) lose; their untracked bot laner went 2/14/2, 10,017 gold behind."""
+
+    class Riot(FakeRiotClient):
+        async def fetch_puuid(self, riot_id):
+            if unresolved and riot_id == "Bravo#NA1":
+                raise requests.ConnectionError("offline")
+            return await super().fetch_puuid(riot_id)
+
+    def lane(puuid, team, role, **stats):
+        row = dict(_participant(puuid, win=team == 200), teamId=team, teamPosition=role, goldEarned=11000)
+        row.update(stats)
+        return row
+
+    riot = Riot()
+    end_ms = int(datetime.now(tz=timezone.utc).timestamp() * 1000) - 60_000
+    riot.puuid_by_riot_id = {"Alpha#NA1": "puuid-a", "Bravo#NA1": "puuid-b"}
+    riot.recent_ids_by_puuid = {"puuid-a": ["NA1_2", "NA1_1"], "puuid-b": ["NA1_2", "NA1_1"]}
+    participants = [
+        lane("puuid-a", 100, "MIDDLE"),
+        lane("puuid-b", 100, "UTILITY", championName="Nautilus"),
+        lane("bot-100", 100, "BOTTOM", championName="Jhin", kills=2, deaths=14, assists=2, goldEarned=6000),
+        lane("top-100", 100, "TOP"),
+        lane("jg-100", 100, "JUNGLE"),
+    ] + [lane(f"{role}-200", 200, role, goldEarned=16017) for role in ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY")]
+    riot.match_info_by_id = {
+        "NA1_2": {"info": {"queueId": 420, "gameDuration": 1872, "gameEndTimestamp": end_ms, "participants": participants}}
+    }
+    riot.mode_records_by_riot_id = {"Alpha#NA1": ({}, {}), "Bravo#NA1": ({}, {})}
+    state = {_state_key("Alpha#NA1"): "NA1_1", _state_key("Bravo#NA1"): "NA1_1"}
+    channel, logs = FakeChannel(), []
+
+    async def edit_last_report_message(**_kwargs):
+        return None
+
+    asyncio.run(
+        process_recap_cycle(
+            friends=["Alpha#NA1", "Bravo#NA1"],
+            riot_client=riot,
+            poro_service=FakePoroService(),
+            match_recap_channel_id=123,
+            channel=channel,
+            db_get_state=state.get,
+            db_set_state=state.__setitem__,
+            db_upsert_daily_stats=lambda *_args, **_kwargs: None,
+            edit_last_report_message=edit_last_report_message,
+            log=logs.append,
+        )
+    )
+    return channel, logs
+
+
+TEAMMATE_ALERT_LINE = "-# ⚠️ Teammate alert · Bot Jhin · 2/14/2 · −10,017g vs lane"
+
+
+def test_teammate_alert_goes_once_at_the_bottom_of_the_card():
+    channel, logs = _duo_game_with_a_feeder()
+
+    [message] = channel.messages
+    assert message["content"].count("Teammate alert") == 1
+    assert message["content"].rstrip().endswith(TEAMMATE_ALERT_LINE)
+    assert "[recap] Teammate alert for NA1_2: BOTTOM Jhin -10017g." in logs
+
+
+def test_teammate_alert_waits_while_a_tracked_player_is_unresolved():
+    channel, logs = _duo_game_with_a_feeder(unresolved=True)
+
+    assert "Teammate alert" not in channel.messages[0]["content"]
+    assert "[recap] Skipping teammate alerts this cycle: 1 tracked player(s) unresolved." in logs

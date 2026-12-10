@@ -65,6 +65,7 @@ Checked 2026-10-27 against the 12,426 cached matches. These fields are in the ca
 ### 2026-10-25 to 2026-11-16
 
 - Match recaps:
+  - Inter alert thresholds (2026-12-10): games of 15+ minutes, 7+ deaths, KDA at most 0.6 and 4,000+ gold and 30% behind (supports keep 2,500+ gold with no share); the death-rate rule stays. No extra Riot requests. A 90-day replay flagged 35 of 654 tracked ranked games (5.4%), up from 9 under the previous rules. Thresholds from Arnold's #97.
   - LP gain/loss on Solo/Duo and Flex lines from the rank worker's existing polls (no extra Riot requests); edited into posted recaps; before-and-after LP and both ranks on promotions/demotions.
   - Backfill rests a player for 7 days once a pass finds their whole history cached, instead of starting over at once (it re-read ~1,000 cached matches per player all day, cached nothing, and caused every Riot 429 on 2026-10-30/31).
   - Recaps Discord refuses with a 429 or 5xx (2026-10-31: a Cloudflare block lost one) are held back and re-posted on later cycles for up to 3 hours, instead of being lost.

@@ -1,8 +1,8 @@
 """Inter alert: a rare recap line for an untracked teammate who had a very bad ranked game.
 
 Pure logic on the match payload the recap worker already fetched (no extra Riot requests).
-The thresholds were tuned by replaying 90 days of tracked ranked games (2026-12-07):
-they fired in 8 of 639 games, about once every two weeks, all of them losses. Supports
+Thresholds loosened on 2026-12-10 (games of 15+ minutes, 7+ deaths, KDA 0.6, 30% behind);
+a 90-day replay of tracked ranked games flagged 35 of 654 (5.4%), up from 9. Supports
 only need MIN_SUPPORT_GOLD_BEHIND, without the share rule (2026-12-07). These are
 end-of-game numbers, not proof of why a lane went wrong.
 """
@@ -18,13 +18,13 @@ from src.report_logic import get_match_duration_seconds, is_remake_match
 
 RANKED_QUEUE_IDS = (420, 440)
 LANE_ROLES = ("TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY")
-MIN_GAME_SECONDS = 20 * 60
-MIN_DEATHS = 10
+MIN_GAME_SECONDS = 15 * 60
+MIN_DEATHS = 7
 MIN_DEATHS_PER_TEN_MINUTES = 3
-MAX_KDA = 0.5
+MAX_KDA = 0.6
 MIN_GOLD_BEHIND = 4000
 MIN_SUPPORT_GOLD_BEHIND = 2500
-MIN_GOLD_BEHIND_SHARE = 0.35
+MIN_GOLD_BEHIND_SHARE = 0.30
 
 
 @dataclass(frozen=True)

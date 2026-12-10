@@ -75,7 +75,7 @@ def test_support_needs_less_gold_behind():
     assert not find_teammate_alerts(match(feeder(gold=6000), enemy(gold=9500)), TRACKED)
 
 
-def test_support_only_needs_the_flat_gold_gap():
+def test_support_needs_both_flat_gold_gap_and_thirty_percent():
     # 1/10/4 Zyra 3,638 behind an 11,318-gold support: only 32%, which still counts for a support.
     zyra = feeder("100-UTILITY", role="UTILITY", champion="Zyra", kills=1, deaths=10, assists=4, gold=7680)
     alerts = find_teammate_alerts(match(zyra, enemy("UTILITY", gold=11318), seconds=28 * 60 + 51), TRACKED)
@@ -85,10 +85,41 @@ def test_support_only_needs_the_flat_gold_gap():
 
 
 @pytest.mark.parametrize(
+    "gold, opponent_gold, triggers",
+    [(7000, 10000, True), (7001, 10000, False), (5833, 8333, True), (5834, 8333, False),
+     (9500, 12000, False)],
+)
+def test_support_gold_boundaries(gold, opponent_gold, triggers):
+    support = feeder(role="UTILITY", gold=gold)
+    alerts = find_teammate_alerts(match(support, enemy("UTILITY", gold=opponent_gold)), TRACKED)
+    assert bool(alerts) is triggers
+
+
+@pytest.mark.parametrize("seconds", [15 * 60, 19 * 60 + 59, 20 * 60])
+def test_accepts_games_from_fifteen_minutes(seconds):
+    assert find_teammate_alerts(match(feeder(deaths=7), enemy(), seconds=seconds), TRACKED)
+
+
+@pytest.mark.parametrize(
+    "kills, deaths, assists, triggers",
+    [(1, 7, 3, True), (1, 7, 4, False), (1, 6, 2, False), (2, 10, 4, True), (2, 10, 5, False)],
+)
+def test_death_and_kda_boundaries(kills, deaths, assists, triggers):
+    teammate = feeder(kills=kills, deaths=deaths, assists=assists)
+    assert bool(find_teammate_alerts(match(teammate, enemy(), seconds=15 * 60), TRACKED)) is triggers
+
+
+@pytest.mark.parametrize("gold, opponent_gold, triggers", [(7000, 11000, True), (7001, 11000, False),
+                                                       (14000, 20000, True), (14001, 20000, False)])
+def test_non_support_gold_boundaries(gold, opponent_gold, triggers):
+    assert bool(find_teammate_alerts(match(feeder(gold=gold), enemy(gold=opponent_gold)), TRACKED)) is triggers
+
+
+@pytest.mark.parametrize(
     "change",
     [
-        {"deaths": 9},  # fewer than 10 deaths
-        {"kills": 4, "assists": 4},  # KDA above 0.5
+        {"deaths": 6},  # fewer than 7 deaths
+        {"kills": 5, "assists": 4},  # KDA above 0.6
         {"gold": 13000},  # 3,017 behind, under 4,000
     ],
 )
@@ -106,8 +137,8 @@ def test_deaths_must_keep_pace_with_game_length():
     assert find_teammate_alerts(match(feeder(), enemy(), seconds=50 * 60), TRACKED) == []
 
 
-@pytest.mark.parametrize("queue_id, seconds", [(450, 31 * 60), (400, 31 * 60), (420, 19 * 60), (420, 200)])
-def test_only_ranked_games_of_twenty_minutes_or_more(queue_id, seconds):
+@pytest.mark.parametrize("queue_id, seconds", [(450, 31 * 60), (400, 31 * 60), (420, 15 * 60 - 1), (420, 200)])
+def test_only_ranked_games_of_fifteen_minutes_or_more(queue_id, seconds):
     assert find_teammate_alerts(match(feeder(), enemy(), queue_id=queue_id, seconds=seconds), TRACKED) == []
 
 

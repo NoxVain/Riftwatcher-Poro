@@ -4,6 +4,7 @@ from src.constants import (
     ANALYZE_COMMAND,
     BACKFILL_COMMAND,
     CHAMPION_DISPLAY_COMMAND,
+    CHAMPION_POOL_COMMAND,
     DEBUG_PLAYER_COMMAND,
     HEALTH_COMMAND,
     HELP_COMMAND,
@@ -44,6 +45,7 @@ def format_help_text(
         f"- `{PROFILE_COMMAND} Name#Tag`: Show player profile summary (run in {commands_channel_ref}).\n"
         f"- `{ANALYZE_COMMAND} Name#Tag [months] [solo|flex] [role]`: Strengths and tips from the last 3 months of ranked games (1-12 months); Solo/Duo unless `flex`; every role unless you add `top`, `jungle`, `mid`, `adc` or `support` (run in {commands_channel_ref}).\n"
         f"- `{MATCHUP_COMMAND} Name Champion [months] [role] [solo|flex]`: Your stats on one champion and your best and worst lane matchups, from the last 12 months of Solo/Duo and Flex (1-12 months; narrow with `top`, `jungle`, `mid`, `adc`, `support`, `solo` or `flex`) (run in {commands_channel_ref}).\n"
+        f"- `{CHAMPION_POOL_COMMAND} Name [role] [solo|flex] [months]`: Your ranked champions with 3+ games, most played first (up to 20): role, games, win rate, LP, KDA, CS/min, gold vs lane opponent, damage per minute and kill participation, from the last 12 months of Solo/Duo (1-12 months; narrow with `top`, `jungle`, `mid`, `adc` or `support`; `flex` for Flex) (run in {commands_channel_ref}).\n"
         f"- `{RECORDS_COMMAND} [Name#Tag]`: Group records from ranked games, or one player's personal records (run in {commands_channel_ref}).\n"
         f"- `{RIOT_TEST_COMMAND}`: Verify Riot API connectivity (run in {commands_channel_ref}).\n"
         f"- `{TEST_COMMAND}`: Verify Discord send permissions (run in {commands_channel_ref}).\n"
@@ -79,6 +81,7 @@ ARGUMENT_COMMANDS = (
     RECORDS_ALIAS,
     WRAPPED_COMMAND,
     MATCHUP_COMMAND,
+    CHAMPION_POOL_COMMAND,
 )
 
 

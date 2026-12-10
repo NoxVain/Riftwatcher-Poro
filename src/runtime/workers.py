@@ -170,10 +170,12 @@ async def background_match_recap_notifier(
     log,
     db_iter_record_rows=None,
     db_upsert_player_match_stats=None,
+    champion_icons=None,
 ):
     sleep_seconds = max(30, match_recap_poll_seconds)
-    # Lives as long as the worker so portrait lookups stay cached between cycles.
-    champion_icons = ChampionIcons(client, log)
+    # Lives as long as the worker so portrait lookups stay cached between cycles; the bot passes the
+    # one it shares with !championpool.
+    champion_icons = champion_icons or ChampionIcons(client, log)
     await _sleep_startup_jitter("recap", min(30.0, sleep_seconds / 2), log)
 
     async def cycle():

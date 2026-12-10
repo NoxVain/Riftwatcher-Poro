@@ -20,6 +20,7 @@ RECORDS_COMMAND = "!records"
 RECORDS_ALIAS = "!record"
 WRAPPED_COMMAND = "!wrapped"
 MATCHUP_COMMAND = "!matchup"
+CHAMPION_POOL_COMMAND = "!championpool"
 
 # Discord's limit for one plain-text message.
 DISCORD_MESSAGE_LIMIT = 2000

@@ -243,11 +243,11 @@ Pentakills come from the `penta_kills` column, added with `STATS_VERSION` 2. The
 
 ## Inter Alerts
 
-A ranked recap card gets one `⚠️ Inter alert` line per team at the bottom when an untracked teammate had 7+ deaths (at least 3 per 10 minutes), KDA 0.6 or lower, and at least 4,000 gold and 30% behind their lane opponent (supports: 2,500 gold and 30% behind), in a Solo/Duo or Flex game of 15+ minutes.
+A ranked recap card gets one `⚠️ Inter alert` line per team at the bottom when an untracked teammate had 7+ deaths (at least 3 per 10 minutes), KDA 0.6 or lower, and at least 4,000 gold and 30% behind their lane opponent (supports: 2,500 gold behind, no share), in a Solo/Duo or Flex game of 15+ minutes.
 
 - Each alert logs `[recap] Inter alert for <match id>: <ROLE> <champion> -<gold>g.`
 - If any tracked player's PUUID didn't resolve that cycle, alerts are skipped for the cycle: `[recap] Skipping inter alerts this cycle: <n> tracked player(s) unresolved.` The recap still posts.
-- The previous thresholds gave 8 alerts in 639 tracked ranked games in the 90 days to 2026-12-07. A separate OP.GG replay of one account's 238 completed ranked games from 2026-10-11 to 2026-12-10 found 3 alerts with the previous thresholds and 12 with the updated thresholds. The replay treated only that account as tracked, so its rate can differ from the bot's watchlist. Supports now also require a 30% deficit. The rules are constants at the top of `src/teammate_alert.py`.
+- A replay of the 90 days to 2026-12-10 gave 35 alerts in 654 tracked ranked games (5.4%, about 2.7 a week; 33 on losses, 3 in games under 20 minutes), against 9 under the previous rules (20+ minutes, 10+ deaths, KDA 0.5, 35%). Supports need only 2,500 gold behind, without the 30% share (2026-12-07): the share almost always asked more than 2,500 of a support, and in the 2026-12-07 replay it blocked only one game, a 1/10/4 Zyra 3,638 gold (32%) behind. The rules are constants at the top of `src/teammate_alert.py`.
 
 ## Weekly Title Belts
 

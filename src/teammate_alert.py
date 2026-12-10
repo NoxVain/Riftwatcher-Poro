@@ -1,9 +1,10 @@
 """Inter alert: a rare recap line for an untracked teammate who had a very bad ranked game.
 
 Pure logic on the match payload the recap worker already fetched (no extra Riot requests).
-Games must last at least 15 minutes. Every role needs a 30% gold deficit; supports
-use a lower absolute gold threshold. These are end-of-game numbers, not proof of
-why a lane went wrong.
+Thresholds loosened on 2026-12-10 (games of 15+ minutes, 7+ deaths, KDA 0.6, 30% behind);
+a 90-day replay of tracked ranked games flagged 35 of 654 (5.4%), up from 9. Supports
+only need MIN_SUPPORT_GOLD_BEHIND, without the share rule (2026-12-07). These are
+end-of-game numbers, not proof of why a lane went wrong.
 """
 
 from collections import defaultdict
@@ -52,8 +53,11 @@ def _gold_behind(player, opponent, seconds):
     if (kills + assists) / deaths > MAX_KDA:
         return None
     behind = enemy_gold - gold
-    minimum_gold = MIN_SUPPORT_GOLD_BEHIND if player.get("teamPosition") == "UTILITY" else MIN_GOLD_BEHIND
-    if behind < minimum_gold or behind < MIN_GOLD_BEHIND_SHARE * enemy_gold:
+    if player.get("teamPosition") == "UTILITY":
+        # Supports earn little gold, so the share would almost always ask for more than
+        # MIN_SUPPORT_GOLD_BEHIND; the death and KDA rules already keep support alerts rare.
+        return behind if behind >= MIN_SUPPORT_GOLD_BEHIND else None
+    if behind < MIN_GOLD_BEHIND or behind < MIN_GOLD_BEHIND_SHARE * enemy_gold:
         return None
     return behind
 

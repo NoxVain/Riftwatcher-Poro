@@ -75,7 +75,7 @@ def test_support_needs_less_gold_behind():
     assert not find_teammate_alerts(match(feeder(gold=6000), enemy(gold=9500)), TRACKED)
 
 
-def test_support_needs_both_flat_gold_gap_and_thirty_percent():
+def test_support_only_needs_the_flat_gold_gap():
     # 1/10/4 Zyra 3,638 behind an 11,318-gold support: only 32%, which still counts for a support.
     zyra = feeder("100-UTILITY", role="UTILITY", champion="Zyra", kills=1, deaths=10, assists=4, gold=7680)
     alerts = find_teammate_alerts(match(zyra, enemy("UTILITY", gold=11318), seconds=28 * 60 + 51), TRACKED)
@@ -86,8 +86,9 @@ def test_support_needs_both_flat_gold_gap_and_thirty_percent():
 
 @pytest.mark.parametrize(
     "gold, opponent_gold, triggers",
-    [(7000, 10000, True), (7001, 10000, False), (5833, 8333, True), (5834, 8333, False),
-     (9500, 12000, False)],
+    # 2,500 behind is enough for a support at any share: 25%, 21% and 17% of the opponent's gold.
+    [(7500, 10000, True), (7501, 10000, False), (9500, 12000, True), (12500, 15000, True),
+     (12501, 15000, False)],
 )
 def test_support_gold_boundaries(gold, opponent_gold, triggers):
     support = feeder(role="UTILITY", gold=gold)

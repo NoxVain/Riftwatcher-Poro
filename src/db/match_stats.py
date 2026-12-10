@@ -226,11 +226,12 @@ MATCHUP_ROW_COLUMNS = (
     "kill_participation",
     "opponent_champion_id",
     "opponent_gold_diff",
+    "damage_to_champions",
 )
 
 
 def db_load_matchup_rows(puuid, since, *, until):
-    """One player's ranked games (Solo/Duo and Flex, no remakes) that ended in (since, until], for `!matchup`."""
+    """One player's ranked games (Solo/Duo and Flex, no remakes) that ended in (since, until], for `!matchup` and `!championpool`."""
     rows = db_execute(
         f"SELECT {', '.join(MATCHUP_ROW_COLUMNS)} FROM player_match_stats "
         "WHERE puuid = %s AND queue_id = ANY(%s) AND NOT remake AND game_end_at > %s AND game_end_at <= %s;",

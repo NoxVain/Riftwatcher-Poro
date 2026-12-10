@@ -39,7 +39,7 @@ Create or choose channels for:
 - Weekly scoreboard (two messages: the previous week on top, this week below)
 - Match recaps
 - Events (rank alerts, weekly title belts, Poro Wrapped and League patch notes; also runs commands unless you set a commands channel)
-- Commands (optional: `!help`, `!analyze`, `!matchup`, `!records`, admin commands and `/health`, so the events channel keeps only automatic posts)
+- Commands (optional: `!help`, `!analyze`, `!matchup`, `!championpool`, `!records`, admin commands and `/health`, so the events channel keeps only automatic posts)
 - Esports news (optional)
 
 Enable Developer Mode in Discord, right-click each channel, and copy the channel IDs into:

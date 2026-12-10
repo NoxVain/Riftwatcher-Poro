@@ -10,6 +10,7 @@ from discord import app_commands
 
 from src import config as cfg
 from src import db as dbm
+from src.champion_icons import ChampionIcons
 from src.commands.slash_handlers import handle_health_slash, handle_sync_command
 from src.discord_command_handlers import handle_incoming_message
 from src.discord_text import create_request_id
@@ -177,6 +178,8 @@ class RiftwatcherClient(discord.Client):
         pass
 
 client = RiftwatcherClient(intents=intents)
+# One portrait cache for recaps and !championpool, so emojis and the Data Dragon catalog load once.
+CHAMPION_ICONS = ChampionIcons(client, log)
 
 @client.tree.command(name="health", description="Check Riftwatcher Poro system status and Riot API connectivity.")
 async def health_slash(interaction: discord.Interaction):
@@ -464,6 +467,7 @@ async def background_match_recap_notifier():
         riot_client=riot_client,
         poro_service=poro_service,
         match_recap_channel_id=MATCH_RECAP_CHANNEL_ID,
+        champion_icons=CHAMPION_ICONS,
         db_get_state=db_get_state,
         db_set_state=db_set_state,
         db_upsert_daily_stats=db_upsert_daily_stats,
@@ -785,6 +789,7 @@ async def on_message(message):
         db_iter_wrapped_rows=db_iter_wrapped_rows,
         db_load_all_ranked_states=db_load_all_ranked_states,
         commands_channel_id=cfg.COMMANDS_CHANNEL_ID,
+        champion_icons=CHAMPION_ICONS,
     )
 
 

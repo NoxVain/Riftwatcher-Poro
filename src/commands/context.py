@@ -38,6 +38,8 @@ class CommandHandlerContext:
     db_load_player_analysis_rows: Any = None
     db_load_role_group_totals: Any = None
     db_load_matchup_rows: Any = None
+    # Shared with the recap worker so champion portraits stay cached (see src/champion_icons.py).
+    champion_icons: Any = None
     db_load_champion_names: Any = None
     db_load_player_lp_changes: Any = None
     db_iter_record_rows: Any = None

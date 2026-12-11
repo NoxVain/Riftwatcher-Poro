@@ -66,7 +66,7 @@ Start with:
 - `src/player_analysis.py` - `!analyze` rules: guarded strengths and tips from recent ranked games (3 months by default, up to 12), and the compact card
 - `src/matchup.py` - `!matchup` stats: one player's games on one champion and their best and worst lane matchups, and the card
 - `src/champion_pool.py` - `!championpool` stats: one player's ranked champions with 3+ games, most played first, and the card
-- `src/wrapped.py` - Poro Wrapped: the group's year in review, posted in the events channel on 31 December at 18:00, and `!wrapped Name` per player until the end of January
+- `src/wrapped.py` - Poro Wrapped: the group's year in review, posted in the events channel on 11 December at 17:00, and `!wrapped Name` per player until the end of January
 - `src/belts.py` - weekly title belts (Damage King, LP Climber, Backseat Gamer, ...) posted in the events channel when a report week closes, with defended streaks
 - `src/records.py` - Hall of Fame: group records and personal records from ranked games (`!records`), and "New group record" and personal-record lines in recaps (best and worst, such as "Longest game yet")
 - `tests/` - unit tests
@@ -204,7 +204,7 @@ All workers start with jitter to avoid bursty startup traffic and log cycle hear
 - `!championpool Name [role] [solo|flex] [months]` (commands channel; anyone can run it): the player's champion pool, one two-line row per champion with 3 or more games, most played first (up to 20): portrait, role, games, win rate and net LP ("no LP yet" for a champion with no game since LP history began on 26 October 2026), then KDA, CS/min, gold against the lane opponent at game end, damage per minute and kill participation. The last 12 months of Solo/Duo in every role by default; `!championpool NoxVain mid flex 6` narrows it. The footer says how many more champions there are.
   - The header adds a "Last 20 games" line, and a "How you play" section sums up the main role: champion pool, farming, fights, vision, survival, plus jungle invades or support saves. Strengths and Work on also use recent-vs-earlier trends on the same champion and role; no filler advice. Missing measurements stay N/A. All inputs come from stored stats, with zero new Riot requests.
 - `!records [Name#Tag]` (alias `!record`; group Hall of Fame, or one player's personal records in the same layout with their place in the group; ranked games only)
-- `!wrapped Name#Tag` (a player's Poro Wrapped for the year; a surprise: it only works after the group post on 31 December 18:00 until the end of January, gets no reply at all otherwise, and isn't in `!help`)
+- `!wrapped Name#Tag` (a player's Poro Wrapped for the year; a surprise: it only works after the group post on 11 December 17:00 until the end of January, gets no reply at all otherwise, and isn't in `!help`)
 - `!DebugPlayer Name#Tag`
 - `!health`
 - `!backfill YYYY-MM-DD YYYY-MM-DD`

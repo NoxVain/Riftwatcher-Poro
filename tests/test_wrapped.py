@@ -233,6 +233,16 @@ def test_group_cards_have_ranked_main_event_then_aram_and_arena():
     assert cards[-1][-1].endswith("open until 31 Jan")
 
 
+def test_where_everyone_ended_up_shows_solo_duo_even_when_flex_is_higher():
+    rows = [game("Nox#EUW", day=i) for i in range(3)] + [game("Tam#EUW", day=i) for i in range(3)]
+    ranks = {"Nox#EUW": [{"queue_type": "RANKED_FLEX_SR", "tier": "PLATINUM", "rank_division": "I"},
+                         {"queue_type": "RANKED_SOLO_5X5", "tier": "SILVER", "rank_division": "II"}],
+             # No Solo/Duo rank: Flex stands in, labelled as Flex.
+             "Tam#EUW": [{"queue_type": "RANKED_FLEX_SR", "tier": "GOLD", "rank_division": "III"}]}
+    cards = format_group_cards(year_of(rows, ranks))
+    assert cards[-1][1] == "**Gold III flex** · Tam\n**Silver II solo** · Nox"
+
+
 def test_group_post_points_to_the_commands_channel():
     cards = format_group_cards(year_of([game("Nox#EUW")]), commands_channel_id=505)
     assert cards[-1][-1] == "-# Your own year: `!wrapped Name` in <#505> · open until 31 Jan"

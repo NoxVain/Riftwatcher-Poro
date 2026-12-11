@@ -324,16 +324,16 @@ def _champ_line(totals, count=4):
     return " · ".join(f"{champ} {games} ({wins}W)" for champ, (games, wins) in totals.top_champions(count))
 
 
-def _best_rank(entries):
-    """(label, level) of a player's best queue, like "Emerald III solo"."""
-    best = None
-    for entry in entries or []:
-        level = rank_level(entry)
-        if level is None:
-            continue
-        if best is None or level > best[1]:
-            best = (entry, level)
-    return best
+def _standing_rank(entries):
+    """(entry, level) for "Where everyone ended up": the Solo/Duo rank, or Flex for a player without one.
+
+    Solo/Duo is the rank the group compares; a higher Flex rank must not stand in for it.
+    """
+    ranked = [(entry, rank_level(entry)) for entry in entries or []]
+    ranked = [(entry, level) for entry, level in ranked if level is not None]
+    solo = [item for item in ranked if str(item[0].get("queue_type", "")).upper() == "RANKED_SOLO_5X5"]
+    candidates = solo or ranked
+    return max(candidates, key=lambda item: item[1]) if candidates else None
 
 
 def _rank_text(entry):
@@ -649,7 +649,7 @@ def format_group_cards(wrapped, commands_channel_id=None):
 
     standings = []
     for player in sorted(wrapped.players.values(), key=lambda p: p.riot_id.casefold()):
-        best = _best_rank(wrapped.ranks.get(player.riot_id))
+        best = _standing_rank(wrapped.ranks.get(player.riot_id))
         if best is not None and player.ranked.games:
             standings.append((best[1], player.riot_id, _rank_text(best[0])))
     final = ["🏁 **Where everyone ended up**"]

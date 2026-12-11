@@ -264,11 +264,11 @@ The belts card for a report week posts in `EVENTS_CHANNEL_ID` about 20-30 minute
 
 ## Poro Wrapped
 
-The group Wrapped posts once in `EVENTS_CHANNEL_ID` on 31 December between 18:00 and about 18:10 Oslo (the task checks every 10 minutes), covering 1 January until 18:00. `!wrapped Name` is open from then until 31 January.
+The group Wrapped posts once in `EVENTS_CHANNEL_ID` on 11 December between 17:00 and about 17:10 Oslo (the task checks every 10 minutes), covering 1 January until 17:00 that day. Games from then to the end of December count in no Wrapped. `!wrapped Name` is open from then until 31 January.
 
 - Logs: `[wrapped] Posted Wrapped <year> in channel <id>: cards=… games=… players=… arena_games=… aram_games=….` (`arena_games` counts Arena games with a placement, which the Arena duo lines are built from) and `[wrapped] Sent Wrapped <year> for <riot id>: …`.
 - Wrapped is a surprise: until the group post has gone out (`poro_wrapped_posted_year` is this year) and before February, `!wrapped` gets no reply for anyone, admins included, and logs `[wrapped] Ignored !wrapped: Wrapped isn't open …`. There is no preview in Discord; check the cards with a local read-only render instead.
-- `[wrapped] Channel … not available; retrying next check.` and `[wrapped] Wrapped check failed; retrying next check: …` retry every 10 minutes. If the bot is down at 18:00, the post goes out at the first check after startup (until the end of January).
+- `[wrapped] Channel … not available; retrying next check.` and `[wrapped] Wrapped check failed; retrying next check: …` retry every 10 minutes. If the bot is down at 17:00, the post goes out at the first check after startup (until the end of January).
 - The year is stored in `poro_wrapped_posted_year` before sending, so a send that fails after that is not retried. To repost, delete that key; the next check posts again.
 - Arena 3x6 placements came with `STATS_VERSION` 6 (the deploy rebuilds every row, about 2 minutes); before that, only queue 1700 Arena games had a placement. Queue 1740 (also six teams of three, not in Riot's queue list) counts as Arena since `STATS_VERSION` 9, whose rebuild fills its placements.
 - ARAM Mayhem (queue 2400) never reaches the bot: Riot keeps Mayhem matches private (403 from match-v5, left out of match ID lists; RiotGames/developer-relations#1109), so they're missing from recaps, scoreboards, records and Wrapped. Queue 2450 (`KIWI_JADE`, a Howling Abyss event) does come through and shows as `ARAM event`.
